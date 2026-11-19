@@ -4,13 +4,13 @@
 
 {% block content %}
 <section class="card">
-    <h2>Election Configuration</h2>
+    <h2>Election Configuration & Parameters</h2>
 
     {% if not election %}
-        <p class="error">Election row not found.</p>
+        <p class="error">Election configuration record not found.</p>
     {% elif can_edit %}
-        <p>
-            Election can be edited only in <strong>DRAFT</strong> state.
+        <p style="color: #4b5563;">
+            Election parameters can be modified only while in <strong>DRAFT</strong> state.
             Current state: <span class="badge">{{ election['status'] }}</span>
         </p>
 
@@ -19,7 +19,7 @@
 
             <label>
                 Election Title
-                <input type="text" name="title" value="{{ election['title'] }}" required minlength="3" maxlength="120">
+                <input type="text" name="title" value="{{ election['title'] }}" required minlength="3" maxlength="120" placeholder="e.g. Bangladesh General Election 2026">
             </label>
 
             <label>
@@ -32,44 +32,55 @@
                 <input type="number" name="cancel_window_sec" value="{{ election['cancel_window_sec'] }}" min="0" max="60" required>
             </label>
 
-            <button type="submit">Save Configuration</button>
-            <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+            <div style="margin-top: 20px; display: flex; gap: 10px;">
+                <button type="submit">Save Configuration</button>
+                <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+            </div>
         </form>
     {% else %}
-        <p class="warning">
-            Election configuration is locked because current state is
+        <div class="warning">
+            <strong>Configuration Locked:</strong> Election parameters cannot be edited because current state is
             <span class="badge">{{ election['status'] }}</span>.
-        </p>
+        </div>
 
         <table>
-            <tr>
-                <th>Title</th>
-                <td>{{ election['title'] }}</td>
-            </tr>
-            <tr>
-                <th>Status</th>
-                <td>{{ election['status'] }}</td>
-            </tr>
-            <tr>
-                <th>Voting Duration</th>
-                <td>{{ election['voting_duration_sec'] }} seconds</td>
-            </tr>
-            <tr>
-                <th>Cancellation Window</th>
-                <td>{{ election['cancel_window_sec'] }} seconds</td>
-            </tr>
-            <tr>
-                <th>Start At</th>
-                <td>{{ election['start_at'] or '-' }}</td>
-            </tr>
-            <tr>
-                <th>End At</th>
-                <td>{{ election['end_at'] or '-' }}</td>
-            </tr>
+            <thead>
+                <tr>
+                    <th style="width: 240px;">Parameter</th>
+                    <th>Configured Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Election Title</td>
+                    <td><strong>{{ election['title'] }}</strong></td>
+                </tr>
+                <tr>
+                    <td>Status</td>
+                    <td><span class="badge">{{ election['status'] }}</span></td>
+                </tr>
+                <tr>
+                    <td>Voting Duration</td>
+                    <td>{{ election['voting_duration_sec'] }} seconds</td>
+                </tr>
+                <tr>
+                    <td>Cancellation Window</td>
+                    <td>{{ election['cancel_window_sec'] }} seconds</td>
+                </tr>
+                <tr>
+                    <td>Start Time</td>
+                    <td>{{ election['start_at'] or '-' }}</td>
+                </tr>
+                <tr>
+                    <td>End Time</td>
+                    <td>{{ election['end_at'] or '-' }}</td>
+                </tr>
+            </tbody>
         </table>
 
-        <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        <div style="margin-top: 20px;">
+            <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        </div>
     {% endif %}
 </section>
 {% endblock %}
-

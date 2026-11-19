@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS election (
     cancel_window_sec INTEGER NOT NULL DEFAULT 15 CHECK (cancel_window_sec BETWEEN 0 AND 60),
     result_published_at TEXT,
     published_by_admin_id INTEGER REFERENCES admin_users(id),
+    final_seal_json TEXT,
+    final_seal_sig TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -47,7 +49,7 @@ CREATE TABLE IF NOT EXISTS candidates (
 );
 
 CREATE TABLE IF NOT EXISTS votes (
-    id INTEGER PRIMARY KEY,
+    id TEXT PRIMARY KEY,
     candidate_id INTEGER NOT NULL REFERENCES candidates(id),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -56,6 +58,7 @@ CREATE TABLE IF NOT EXISTS devices (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
     token_hash TEXT NOT NULL UNIQUE,
+    token_enc TEXT,
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
     last_seen_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -67,7 +70,15 @@ CREATE TABLE IF NOT EXISTS audit_log (
     actor_type TEXT NOT NULL DEFAULT 'system' CHECK (actor_type IN ('system','admin','device','voter')),
     actor_name TEXT,
     action TEXT NOT NULL,
-    details TEXT
+    details TEXT,
+    prev_hash TEXT,
+    hash TEXT,
+    signature TEXT
+);
+
+CREATE TABLE IF NOT EXISTS used_nonces (
+    nonce TEXT PRIMARY KEY,
+    created_at REAL NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS fingerprint_enrollments (

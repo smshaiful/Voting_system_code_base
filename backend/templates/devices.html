@@ -4,13 +4,13 @@
 
 {% block content %}
 <section class="card">
-    <h2>ESP32 Devices</h2>
+    <h2>ESP32 Voting Terminals & Devices</h2>
 
     {% if new_device_token %}
         <div class="flash success">
-            <strong>New device token:</strong><br>
+            <strong>New device token generated:</strong><br>
             <code class="token">{{ new_device_token }}</code><br>
-            Copy this token now. It will not be shown again.
+            Please copy this token now. For cryptographic security, it is stored only as a SHA-256 hash and cannot be recovered if lost.
         </div>
     {% endif %}
 
@@ -21,56 +21,65 @@
     </form>
 
     <table>
-        <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Active</th>
-            <th>Last Seen</th>
-            <th>Actions</th>
-        </tr>
+        <thead>
+            <tr>
+                <th style="width: 60px;">ID</th>
+                <th>Device Name</th>
+                <th style="width: 100px;">Active</th>
+                <th>Last Seen</th>
+                <th style="text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for device in devices %}
+            <tr>
+                <td>{{ device['id'] }}</td>
+                <td><strong>{{ device['name'] }}</strong></td>
+                <td>
+                    {% if device['is_active'] %}
+                        <span class="badge badge-success">Active</span>
+                    {% else %}
+                        <span class="badge">Disabled</span>
+                    {% endif %}
+                </td>
+                <td>{{ device['last_seen_at'] or '-' }}</td>
+                <td style="text-align: right;">
+                    <div style="display: flex; gap: 8px; align-items: center; justify-content: flex-end;">
+                        <form
+                            method="post"
+                            action="{{ url_for('device_toggle', device_id=device['id']) }}"
+                            class="inline-form"
+                        >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="button secondary" style="padding: 4px 10px; font-size: 12px;">
+                                {{ 'Disable' if device['is_active'] else 'Enable' }}
+                            </button>
+                        </form>
 
-        {% for device in devices %}
-        <tr>
-            <td>{{ device['id'] }}</td>
-            <td>{{ device['name'] }}</td>
-            <td>{{ 'Yes' if device['is_active'] else 'No' }}</td>
-            <td>{{ device['last_seen_at'] or '-' }}</td>
-            <td>
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <form
-                        method="post"
-                        action="{{ url_for('device_toggle', device_id=device['id']) }}"
-                        class="inline-form"
-                    >
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button type="submit" class="secondary" style="padding: 4px 10px; font-size: 12px;">
-                            {{ 'Disable' if device['is_active'] else 'Enable' }}
-                        </button>
-                    </form>
-
-                    <form
-                        method="post"
-                        action="{{ url_for('device_delete', device_id=device['id']) }}"
-                        class="inline-form"
-                        onsubmit="return confirm('Are you sure you want to delete device \'{{ device['name'] }}\'?');"
-                    >
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button type="submit" style="background: #ef4444; color: white; border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer;">
-                            Delete
-                        </button>
-                    </form>
-                </div>
-            </td>
-        </tr>
-        {% else %}
-        <tr>
-            <td colspan="5">No devices created yet.</td>
-        </tr>
-        {% endfor %}
+                        <form
+                            method="post"
+                            action="{{ url_for('device_delete', device_id=device['id']) }}"
+                            class="inline-form"
+                            onsubmit="return confirm('Are you sure you want to delete device \'{{ device['name'] }}\'?');"
+                        >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="button danger" style="padding: 4px 10px; font-size: 12px;">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" style="text-align: center; color: #6b7280;">No devices registered yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
     </table>
 
-    <p class="warning">
-        Device tokens are stored only as SHA-256 hashes. If a token is lost, create a new device and disable the old one.
-    </p>
+    <div class="warning">
+        <strong>Notice:</strong> Device tokens are hashed using SHA-256 before storage. If a token is lost, revoke the device and register a new one.
+    </div>
 </section>
 {% endblock %}

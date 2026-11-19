@@ -11,8 +11,10 @@ def get_db():
             check_same_thread=False
         )
         g.db.row_factory = sqlite3.Row
+        g.db.execute('PRAGMA journal_mode = WAL;')
+        g.db.execute('PRAGMA synchronous = FULL;')
         g.db.execute('PRAGMA foreign_keys = ON;')
-        g.db.execute('PRAGMA busy_timeout = 30000;')
+        g.db.execute('PRAGMA busy_timeout = 5000;')
     return g.db
 
 

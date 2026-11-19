@@ -1,26 +1,102 @@
 {% extends 'base.html' %}
 
+{% block title %}Home - Bangladesh Election Commission Smart E-Voting{% endblock %}
+
 {% block content %}
 <section class="card">
-    <h2>System Status</h2>
+    <h2>System Overview & Status</h2>
 
     {% if data.db_ready %}
-        <p><strong>Database:</strong> Ready</p>
-
         {% if data.election %}
-            <p><strong>Election:</strong> {{ data.election['title'] }}</p>
-            <p><strong>State:</strong> {{ data.election['status'] }}</p>
-            <p><strong>Voting timer:</strong> {{ data.election['voting_duration_sec'] }} seconds</p>
-            <p><strong>Cancellation window:</strong> {{ data.election['cancel_window_sec'] }} seconds</p>
-            <p><strong>Active candidates:</strong> {{ data.candidate_count }}</p>
-            <p><strong>Voters:</strong> {{ data.voter_count }}</p>
-            <p><strong>Enrolled voters:</strong> {{ data.enrolled_voter_count }}</p>
+            <table>
+                <tr>
+                    <th style="width: 240px;">Election Title</th>
+                    <td><strong>{{ data.election['title'] }}</strong></td>
+                </tr>
+                <tr>
+                    <th>Election State</th>
+                    <td>
+                        <span class="badge {% if data.election['status'] == 'ACTIVE' %}badge-success{% elif data.election['status'] == 'READY' %}badge-info{% elif data.election['status'] == 'CLOSED' %}badge-warning{% endif %}">
+                            {{ data.election['status'] }}
+                        </span>
+                    </td>
+                </tr>
+                <tr>
+                    <th>Voting Duration</th>
+                    <td>{{ data.election['voting_duration_sec'] }} seconds</td>
+                </tr>
+                <tr>
+                    <th>Vote Cancellation Window</th>
+                    <td>{{ data.election['cancel_window_sec'] }} seconds</td>
+                </tr>
+                <tr>
+                    <th>Active Candidates</th>
+                    <td>{{ data.candidate_count }}</td>
+                </tr>
+                <tr>
+                    <th>Registered Voters</th>
+                    <td>{{ data.voter_count }} (Biometrically enrolled: {{ data.enrolled_voter_count }})</td>
+                </tr>
+                <tr>
+                    <th>System Database</th>
+                    <td><span class="badge badge-success">Online / Ready</span></td>
+                </tr>
+            </table>
+
+            <div class="section-actions" style="margin-top: 20px;">
+                {% if current_admin %}
+                    <a class="button" href="{{ url_for('admin_dashboard') }}">Go to Admin Dashboard</a>
+                    <a class="button secondary" href="{{ url_for('results_bp.archives_list') }}">View Archives</a>
+                {% else %}
+                    <a class="button" href="{{ url_for('login') }}">Administrative Login</a>
+                {% endif %}
+                <a href="{{ url_for('ed25519_public_key') }}" class="button secondary" download="ed25519_public.pem">
+                    Download Public Key (.pem)
+                </a>
+            </div>
         {% else %}
-            <p class="error">Election row not found.</p>
+            <p class="flash warning">No active election configuration found in the database.</p>
         {% endif %}
     {% else %}
-        <p class="error">Database not ready: {{ data.error }}</p>
-        <p>Run <code>python init_db.py</code> first.</p>
+        <div class="flash error">
+            <p><strong>Database not ready:</strong> {{ data.error }}</p>
+            <p>Please run <code>python backend/init_db.py</code> to initialize the database.</p>
+        </div>
     {% endif %}
 </section>
+
+{% if data.anchor_checkpoint %}
+<section class="card" style="margin-top: 24px;">
+    <h3>Independent Observer Cryptographic Verification Anchor</h3>
+    <p style="color: #4b5563; font-size: 14px;">
+        Polling agents and observers can scan this live QR code using their phones. It contains the server's Ed25519 digitally signed hash of the current voting ledger. Any subsequent unauthorized database alterations will fail verification against this signature.
+    </p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: center; margin-top: 16px;">
+        <div style="text-align: center; background: #fff; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <img src="{{ data.anchor_qr }}" alt="External Ledger Anchor QR Code" style="display: block; width: 170px; height: 170px;">
+            <small style="display: block; margin-top: 6px; color: #64748b; font-weight: 600;">Scan to Audit</small>
+        </div>
+
+        <div style="flex: 1; min-width: 280px;">
+            <table style="margin-top: 0;">
+                <tbody>
+                    <tr>
+                        <td style="width: 170px;"><strong>Checkpoint</strong></td>
+                        <td><span class="badge badge-info">{{ data.anchor_checkpoint.checkpoint_id }}</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Tail Hash</strong></td>
+                        <td><code style="word-break: break-all; font-size: 12px;">{{ data.anchor_checkpoint.tail_hash }}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Public Key Fingerprint</strong></td>
+                        <td><code style="word-break: break-all; font-size: 12px;">{{ data.ed25519_fingerprint }}</code></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

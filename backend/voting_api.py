@@ -1,13 +1,210 @@
+import atexit
 import hashlib
-import ledger
+import hmac
+import os
 import secrets
+import signal
+import sys
+import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, g
 
 import db
+import ledger
 
 vote_bp = Blueprint('vote_api', __name__)
+
+BATCH_SIZE = 5
+
+
+class VoteBatchManager:
+    """
+    Cryptographic RAM Batch Shuffler:
+    Buffers finalized votes in volatile server RAM in small batches (e.g. 5 votes).
+    Upon reaching batch size (or election close/shutdown), items are cryptographically
+    shuffled using secrets.SystemRandom().shuffle() and committed to SQLite in a single
+    atomic transaction with random UUIDv4 primary keys.
+    Prevents correlating arrival sequence or SQLite rowid with voter identity.
+    """
+    def __init__(self, batch_size=BATCH_SIZE):
+        self.batch_size = batch_size
+        self._lock = threading.Lock()
+        self._buffer = []
+
+    def add_vote(self, candidate_id, created_date, database=None):
+        with self._lock:
+            self._buffer.append({
+                'candidate_id': candidate_id,
+                'created_date': created_date
+            })
+            if len(self._buffer) >= self.batch_size:
+                return self._flush_locked(database)
+            return 0
+
+    def get_pending_count(self):
+        with self._lock:
+            return len(self._buffer)
+
+    def flush(self, database=None, force=True):
+        with self._lock:
+            if not force and len(self._buffer) < self.batch_size:
+                return 0
+            return self._flush_locked(database)
+
+    def _flush_locked(self, database=None):
+        items = list(self._buffer)
+        self._buffer.clear()
+
+        if items:
+            secrets.SystemRandom().shuffle(items)
+
+        should_close = False
+        if database is None:
+            try:
+                database = db.get_db()
+            except Exception:
+                import sqlite3
+                base_dir = os.path.dirname(os.path.abspath(__file__))
+                db_path = os.environ.get('EVOTE_DATABASE', os.path.join(base_dir, 'instance', 'voting.db'))
+                database = sqlite3.connect(db_path, timeout=10.0)
+                database.row_factory = sqlite3.Row
+                database.execute('PRAGMA journal_mode = WAL;')
+                database.execute('PRAGMA synchronous = FULL;')
+                database.execute('PRAGMA foreign_keys = ON;')
+                database.execute('PRAGMA busy_timeout = 5000;')
+                should_close = True
+
+        total_inserted = 0
+        try:
+            for item in items:
+                vote_uuid = str(uuid.uuid4())
+                database.execute(
+                    'INSERT INTO votes (id, candidate_id, created_at) VALUES (?, ?, ?)',
+                    (vote_uuid, item['candidate_id'], item['created_date'])
+                )
+                total_inserted += 1
+
+            # Flush legacy table vote_shuffle_pool if any rows remain
+            try:
+                pool_rows = database.execute(
+                    'SELECT id, candidate_id, created_date FROM vote_shuffle_pool ORDER BY id'
+                ).fetchall()
+                if pool_rows:
+                    pool_ballots = [dict(r) for r in pool_rows]
+                    secrets.SystemRandom().shuffle(pool_ballots)
+                    for b in pool_ballots:
+                        database.execute(
+                            'INSERT INTO votes (id, candidate_id, created_at) VALUES (?, ?, ?)',
+                            (str(uuid.uuid4()), b['candidate_id'], b['created_date'])
+                        )
+                        total_inserted += 1
+                    flushed_ids = [b['id'] for b in pool_ballots]
+                    placeholders = ','.join('?' for _ in flushed_ids)
+                    database.execute(f'DELETE FROM vote_shuffle_pool WHERE id IN ({placeholders})', flushed_ids)
+            except Exception:
+                pass
+
+            database.commit()
+        finally:
+            if should_close:
+                database.close()
+
+        return total_inserted
+
+
+vote_batch_manager = VoteBatchManager(batch_size=5)
+
+
+def _emergency_exit_flush(*args, **kwargs):
+    try:
+        vote_batch_manager.flush(force=True)
+    except Exception:
+        pass
+
+
+atexit.register(_emergency_exit_flush)
+try:
+    signal.signal(signal.SIGTERM, lambda s, f: (_emergency_exit_flush(), sys.exit(0)))
+    signal.signal(signal.SIGINT, lambda s, f: (_emergency_exit_flush(), sys.exit(0)))
+except Exception:
+    pass
+
+
+# Nonce tracking for replay protection
+RECENT_NONCES = {}
+NONCE_LOCK = threading.Lock()
+
+
+def verify_device_nonce_and_signature(token, database):
+    """
+    Validates Nonce + Timestamp Replay Protection and HMAC-SHA256 signature:
+    - Rejects request if timestamp is more than 30 seconds old or skewed
+    - Rejects duplicate nonces (checks memory cache and used_nonces table)
+    - Verifies HMAC-SHA256 signature of (nonce + '|' + timestamp + '|' + body)
+    """
+    nonce = request.headers.get('X-Nonce', '').strip()
+    ts_header = request.headers.get('X-Timestamp', '').strip()
+    sig_header = request.headers.get('X-Signature', '').strip()
+
+    has_replay_headers = bool(nonce or ts_header or sig_header)
+    strict_replay = os.environ.get('EVOTE_STRICT_REPLAY', '').lower() in ('1', 'true', 'yes')
+
+    if not has_replay_headers:
+        if strict_replay:
+            return False, 'Replay protection headers (X-Nonce, X-Timestamp, X-Signature) are required.', 401
+        return True, None, 200
+
+    if not nonce or len(nonce) < 16:
+        return False, 'Invalid or missing X-Nonce (128-bit hex required).', 401
+
+    if not ts_header:
+        return False, 'Missing X-Timestamp header.', 401
+
+    if not sig_header:
+        return False, 'Missing X-Signature header.', 401
+
+    try:
+        req_ts = float(ts_header)
+    except (ValueError, TypeError):
+        return False, 'Invalid X-Timestamp format (epoch timestamp required).', 400
+
+    now_ts = datetime.now(timezone.utc).timestamp()
+    if abs(now_ts - req_ts) > 30.0:
+        return False, f'Request timestamp expired or skewed (>30s difference). Server: {int(now_ts)}, Request: {int(req_ts)}', 401
+
+    with NONCE_LOCK:
+        cutoff = now_ts - 60.0
+        expired = [k for k, v in RECENT_NONCES.items() if v < cutoff]
+        for k in expired:
+            RECENT_NONCES.pop(k, None)
+
+        if nonce in RECENT_NONCES:
+            return False, 'Replay attack detected: duplicate nonce received.', 401
+        RECENT_NONCES[nonce] = req_ts
+
+    try:
+        database.execute('DELETE FROM used_nonces WHERE created_at < ?', (cutoff,))
+        existing = database.execute('SELECT 1 FROM used_nonces WHERE nonce = ?', (nonce,)).fetchone()
+        if existing:
+            return False, 'Replay attack detected: duplicate nonce already processed.', 401
+        database.execute('INSERT INTO used_nonces (nonce, created_at) VALUES (?, ?)', (nonce, req_ts))
+    except Exception:
+        pass
+
+    raw_body = request.get_data(as_text=True) or ''
+    payload_to_verify = f"{nonce}|{ts_header}|{raw_body}"
+    expected_sig = hmac.new(
+        token.encode('utf-8'),
+        payload_to_verify.encode('utf-8'),
+        hashlib.sha256
+    ).hexdigest()
+
+    if not hmac.compare_digest(sig_header.lower(), expected_sig.lower()):
+        return False, 'Invalid request HMAC signature.', 401
+
+    return True, None, 200
 
 
 def utcnow_dt():
@@ -34,6 +231,8 @@ def get_device_from_request():
         token = data.get('device_token')
 
     if not token:
+        g.device_auth_error = 'Missing device token.'
+        g.device_auth_code = 401
         return None
 
     database = db.get_db()
@@ -41,6 +240,17 @@ def get_device_from_request():
         'SELECT * FROM devices WHERE token_hash = ? AND is_active = 1',
         (hash_token(token),)
     ).fetchone()
+
+    if not device:
+        g.device_auth_error = 'Invalid or inactive device token.'
+        g.device_auth_code = 401
+        return None
+
+    valid, err_msg, code = verify_device_nonce_and_signature(token, database)
+    if not valid:
+        g.device_auth_error = err_msg
+        g.device_auth_code = code
+        return None
 
     return device
 
@@ -69,40 +279,9 @@ def audit(actor_type, actor_name, action, details=''):
     ledger.append_audit(actor_type, actor_name, action, details)
 
 
-def flush_shuffle_pool(database, min_batch=3, force=False):
-    """
-    Cryptographic Mix-Net Shuffle:
-    Fetches pending ballots from vote_shuffle_pool, randomly shuffles them using
-    secrets.SystemRandom(), and inserts them into votes in randomized order.
-    Eliminates database row-order correlation with voter arrival sequence.
-    """
-    rows = database.execute(
-        'SELECT id, candidate_id, created_date, election_id FROM vote_shuffle_pool ORDER BY id'
-    ).fetchall()
-
-    if not rows:
-        return 0
-
-    if not force and len(rows) < min_batch:
-        return 0
-
-    ballots = [dict(r) for r in rows]
-    rnd = secrets.SystemRandom()
-    rnd.shuffle(ballots)
-
-    for b in ballots:
-        database.execute(
-            'INSERT INTO votes (candidate_id, created_at) VALUES (?, ?)',
-            (b['candidate_id'], b['created_date'])
-        )
-
-    flushed_ids = [b['id'] for b in ballots]
-    placeholders = ','.join('?' for _ in flushed_ids)
-    database.execute(
-        f'DELETE FROM vote_shuffle_pool WHERE id IN ({placeholders})',
-        flushed_ids
-    )
-    return len(ballots)
+def flush_shuffle_pool(database=None, min_batch=5, force=False):
+    """Flushes both RAM batch buffer and any legacy table ballots."""
+    return vote_batch_manager.flush(database=database, force=force)
 
 
 def get_voter_by_ballot_token(database, token):
@@ -202,7 +381,9 @@ def clear_voter_session(database, voter_id, token_hash=None):
 def vote_start():
     device = authenticate_device()
     if not device:
-        return jsonify(status='error', message='Invalid or missing device token.'), 401
+        err = getattr(g, 'device_auth_error', 'Invalid or missing device token.')
+        code = getattr(g, 'device_auth_code', 401)
+        return jsonify(status='error', message=err), code
 
     database = db.get_db()
     election = get_election(database)
@@ -357,7 +538,9 @@ def vote_start():
 def vote_confirm():
     device = authenticate_device()
     if not device:
-        return jsonify(status='error', message='Invalid or missing device token.'), 401
+        err = getattr(g, 'device_auth_error', 'Invalid or missing device token.')
+        code = getattr(g, 'device_auth_code', 401)
+        return jsonify(status='error', message=err), code
 
     database = db.get_db()
     election = get_election(database)
@@ -450,7 +633,9 @@ def vote_confirm():
 def vote_cancel():
     device = authenticate_device()
     if not device:
-        return jsonify(status='error', message='Invalid or missing device token.'), 401
+        err = getattr(g, 'device_auth_error', 'Invalid or missing device token.')
+        code = getattr(g, 'device_auth_code', 401)
+        return jsonify(status='error', message=err), code
 
     database = db.get_db()
     data = request.get_json(silent=True) or {}
@@ -482,7 +667,9 @@ def vote_cancel():
 def vote_final():
     device = authenticate_device()
     if not device:
-        return jsonify(status='error', message='Invalid or missing device token.'), 401
+        err = getattr(g, 'device_auth_error', 'Invalid or missing device token.')
+        code = getattr(g, 'device_auth_code', 401)
+        return jsonify(status='error', message=err), code
 
     database = db.get_db()
     election = get_election(database)
@@ -554,6 +741,7 @@ def vote_final():
     # Decouple timestamps to eliminate timing correlation attacks on vote secrecy:
     # All votes and voter completion timestamps are recorded on the coarse date.
     coarse_date = now_dt.strftime('%Y-%m-%d')
+    coarse_datetime = coarse_date + ' 00:00:00'
 
     database.execute(
         '''
@@ -567,7 +755,7 @@ def vote_final():
           AND vote_state = 'BALLOT_OPEN'
           AND ballot_token_hash = ?
         ''',
-        (coarse_date + ' 00:00:00', voter['id'], token_hash)
+        (coarse_datetime, voter['id'], token_hash)
     )
 
     cursor = database.execute(
@@ -582,26 +770,19 @@ def vote_final():
           AND vote_state = 'BALLOT_OPEN'
           AND ballot_token_hash = ?
         ''',
-        (coarse_date + ' 00:00:00', voter['id'], token_hash)
+        (coarse_datetime, voter['id'], token_hash)
     )
 
     if cursor.rowcount == 0:
         database.commit()
         return jsonify(status='error', message='Vote could not be finalized.'), 409
 
-    # Cryptographic Mix-Net: Place into vote_shuffle_pool
-    database.execute(
-        '''
-        INSERT INTO vote_shuffle_pool (candidate_id, created_date, election_id)
-        VALUES (?, ?, ?)
-        ''',
-        (candidate_id, coarse_date, election['id'])
-    )
+    # Cryptographic Mix-Net: Add to volatile RAM batch buffer (size 5)
+    # Automatically flushes and shuffles using secrets.SystemRandom() when reaching batch size 5,
+    # or upon election close or server exit.
+    flushed = vote_batch_manager.add_vote(candidate_id, coarse_datetime, database)
 
-    # Automatically flush and shuffle pool when batch reaches 3 votes
-    flush_shuffle_pool(database, min_batch=3, force=False)
-
-    audit('device', device['name'], 'VOTE_FINALIZED', 'anonymous finalized vote (mix-net buffered)')
+    audit('device', device['name'], 'VOTE_FINALIZED', f'anonymous finalized vote (batch-buffered, flushed={flushed})')
     database.commit()
 
     return jsonify(status='ok')

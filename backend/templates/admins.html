@@ -5,17 +5,17 @@
 {% block content %}
 <section class="card">
     <h2>Admin Account Management</h2>
-    <p>Manage administrator credentials, roles, and access control for the e-voting backend.</p>
+    <p style="color: #4b5563;">Manage administrator credentials, roles, and access control for the e-voting backend.</p>
 
-    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 2rem;">
-        <h3 style="margin-top: 0;">➕ Create New Admin</h3>
-        <form method="post" action="{{ url_for('admin_new') }}" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+    <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 18px 20px; margin-bottom: 24px;">
+        <h3 style="margin-top: 0; font-size: 15px;">Create New Admin</h3>
+        <form method="post" action="{{ url_for('admin_new') }}" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="text" name="username" placeholder="Username (3-40 chars)" required minlength="3" maxlength="40" style="flex: 1; min-width: 150px;">
             <input type="password" name="password" placeholder="New Password (min 6)" required minlength="6" style="flex: 1; min-width: 150px;">
             <input type="password" name="confirm_password" placeholder="Confirm New Password" required minlength="6" style="flex: 1; min-width: 150px;">
-            <input type="password" name="current_admin_password" placeholder="🔒 Your Admin Password" required minlength="6" style="flex: 1; min-width: 160px; border: 1px solid #f87171; background: #fff5f5;" title="Required for security verification">
-            <button type="submit" style="background: #0284c7; color: white; padding: 0.5rem 1.2rem; border-radius: 4px; border: none; cursor: pointer; font-weight: 600;">Create Admin</button>
+            <input type="password" name="current_admin_password" placeholder="Current Admin Password" required minlength="6" style="flex: 1; min-width: 170px;" title="Required for security verification">
+            <button type="submit">Create Admin</button>
         </form>
     </div>
 
@@ -23,37 +23,37 @@
     <table>
         <thead>
             <tr>
-                <th>ID</th>
+                <th style="width: 60px;">ID</th>
                 <th>Username</th>
-                <th>Status</th>
+                <th style="width: 120px;">Status</th>
                 <th>Created At</th>
-                <th>Actions</th>
+                <th style="text-align: right;">Actions</th>
             </tr>
         </thead>
         <tbody>
             {% for admin in admins %}
-            <tr {% if current_admin and admin['id'] == current_admin['id'] %}style="background-color: #f0fdf4;"{% endif %}>
+            <tr {% if current_admin and admin['id'] == current_admin['id'] %}style="background-color: #f9fafb;"{% endif %}>
                 <td>{{ admin['id'] }}</td>
                 <td>
                     <strong>{{ admin['username'] }}</strong>
                     {% if current_admin and admin['id'] == current_admin['id'] %}
-                        <span style="background: #22c55e; color: white; font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">You (Current)</span>
+                        <span class="badge badge-success" style="margin-left: 6px;">Current User</span>
                     {% endif %}
                 </td>
                 <td>
                     {% if admin['is_active'] %}
-                        <span style="color: #16a34a; font-weight: bold;">● Active</span>
+                        <span class="badge badge-success">Active</span>
                     {% else %}
-                        <span style="color: #dc2626; font-weight: bold;">○ Inactive</span>
+                        <span class="badge badge-danger">Inactive</span>
                     {% endif %}
                 </td>
                 <td>{{ admin['created_at'] }}</td>
-                <td>
-                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <td style="text-align: right;">
+                    <div style="display: flex; gap: 8px; align-items: center; justify-content: flex-end;">
                         {% if not current_admin or admin['id'] != current_admin['id'] %}
                             <form method="post" action="{{ url_for('admin_toggle', admin_id=admin['id']) }}" class="inline-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button type="submit" class="secondary" style="font-size: 0.85rem; padding: 4px 8px;">
+                                <button type="submit" class="button secondary" style="font-size: 12px; padding: 4px 8px;">
                                     {{ 'Deactivate' if admin['is_active'] else 'Activate' }}
                                 </button>
                             </form>
@@ -61,26 +61,26 @@
                             <form method="post" action="{{ url_for('admin_delete', admin_id=admin['id']) }}" class="inline-form delete-admin-form" data-username="{{ admin['username'] }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <input type="hidden" name="current_admin_password" value="">
-                                <button type="submit" style="background: #ef4444; color: white; border: none; border-radius: 4px; padding: 4px 8px; font-size: 0.85rem; cursor: pointer;">
+                                <button type="submit" class="button danger" style="padding: 4px 8px; font-size: 12px;">
                                     Delete
                                 </button>
                             </form>
                         {% else %}
-                            <span style="color: #64748b; font-size: 0.85rem; font-style: italic;">Cannot modify self</span>
+                            <span style="color: #6b7280; font-size: 13px; font-style: italic;">Cannot modify self</span>
                         {% endif %}
                     </div>
                 </td>
             </tr>
             {% else %}
             <tr>
-                <td colspan="5">No administrators found.</td>
+                <td colspan="5" style="text-align: center; color: #6b7280;">No administrators found.</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 
-    <div style="margin-top: 2rem; padding: 1rem; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 6px; font-size: 0.9rem; color: #92400e;">
-        <strong>💡 Note:</strong> If you ever get locked out of the web interface, you can always use the CLI utility script:
+    <div class="warning" style="margin-top: 24px;">
+        <strong>Note:</strong> If you ever get locked out of the web interface, you can always use the CLI utility script:
         <br>
         <code>python backend/manage_admin.py list</code> &nbsp;|&nbsp; 
         <code>python backend/manage_admin.py create --username &lt;name&gt;</code> &nbsp;|&nbsp; 

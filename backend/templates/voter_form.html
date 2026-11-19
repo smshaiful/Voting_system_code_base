@@ -6,9 +6,9 @@
 <section class="card narrow">
     <h2>
         {% if voter %}
-            Edit Voter
+            Edit Voter Record
         {% else %}
-            Add Voter
+            Register Master Voter
         {% endif %}
     </h2>
 
@@ -16,13 +16,13 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
         <label>
-            Voter Name
-            <input type="text" name="name" value="{{ voter['name'] if voter else '' }}" required minlength="2" maxlength="120">
+            Voter Full Name
+            <input type="text" name="name" value="{{ voter['name'] if voter else '' }}" required minlength="2" maxlength="120" placeholder="Full name of voter">
         </label>
 
         <label>
-            Roll Number (optional)
-            <input type="text" name="roll_no" value="{{ voter['roll_no'] if voter else '' }}" maxlength="50">
+            Roll / NID / Identification Number (optional)
+            <input type="text" name="roll_no" value="{{ voter['roll_no'] if voter else '' }}" maxlength="50" placeholder="e.g. 1902045 or NID number">
         </label>
 
         <label>
@@ -33,12 +33,14 @@
         {% if voter and voter['photo_file'] %}
             <p>
                 Current photo:<br>
-                <img src="{{ url_for('images_bp.voter_photo', voter_id=voter['id']) }}" width="90" alt="Voter photo">
+                <img src="{{ url_for('images_bp.voter_photo', voter_id=voter['id']) }}" width="90" alt="Voter photo" style="border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px; margin-top: 6px;">
             </p>
         {% endif %}
 
-        <button type="submit">Save Voter</button>
-        <a class="button secondary" href="{{ url_for('voters_list') }}">Cancel</a>
+        <div style="margin-top: 20px; display: flex; gap: 10px;">
+            <button type="submit">Save Voter</button>
+            <a class="button secondary" href="{{ url_for('voters_list') }}">Cancel</a>
+        </div>
     </form>
 </section>
 {% endblock %}

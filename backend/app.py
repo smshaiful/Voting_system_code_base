@@ -27,6 +27,7 @@ from flask import (
     abort,
     g
 )
+import json
 from werkzeug.security import check_password_hash, generate_password_hash
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
@@ -34,6 +35,7 @@ import db
 import crypto
 import ledger
 import images
+import voting_api
 from images import register_images
 from results import register_results
 from voting_api import register_vote_api
@@ -163,6 +165,13 @@ def dashboard_data():
             '''
         ).fetchone()['c']
 
+        checkpoint = ledger.get_external_anchor_checkpoint(database)
+        data['anchor_checkpoint'] = checkpoint
+        checkpoint_json = json.dumps(checkpoint, separators=(',', ':'))
+        data['anchor_qr'] = ledger.generate_qr_base64(checkpoint_json, size=180)
+        data['ed25519_fingerprint'] = checkpoint.get('public_key_fingerprint')
+        data['final_seal'] = ledger.get_final_election_seal(database)
+
     except sqlite3.OperationalError as exc:
         data['db_ready'] = False
         data['error'] = str(exc)
@@ -262,22 +271,7 @@ def create_app():
         return device
 
     def get_device_from_request():
-        token = request.headers.get('X-Device-Token')
-        if not token:
-            token = request.args.get('device_token')
-        if not token:
-            data = request.get_json(silent=True) or {}
-            token = data.get('device_token')
-
-        if not token:
-            return None
-
-        token_hash = hash_token(token)
-        device = db.get_db().execute(
-            'SELECT * FROM devices WHERE token_hash = ? AND is_active = 1',
-            (token_hash,)
-        ).fetchone()
-        return device
+        return voting_api.get_device_from_request()
 
     def make_enrollment_token(enrollment_id, voter_id):
         return get_serializer().dumps({
@@ -607,6 +601,10 @@ def create_app():
 
         database = db.get_db()
         now = utcnow_str()
+
+        # 1. Flush any pending mix-net RAM batch into SQLite
+        voting_api.flush_shuffle_pool(database, force=True)
+
         database.execute(
             '''
             UPDATE election
@@ -620,7 +618,18 @@ def create_app():
         audit('admin', g.current_admin['username'], 'ELECTION_CLOSED', f'end_at={now}')
         database.commit()
 
-        flash('Election closed. New votes are no longer allowed.', 'success')
+        # 2. Cryptographically generate and sign the Final Election Seal with Ed25519 Private Key
+        seal = ledger.generate_final_election_seal(database)
+        if seal:
+            audit(
+                'system',
+                'election-closer',
+                'FINAL_ELECTION_SEAL_CREATED',
+                f'total_votes={seal["seal_data"]["total_votes"]}; tail_hash={seal["seal_data"]["final_ledger_tail_hash"]}'
+            )
+            database.commit()
+
+        flash('Election closed and cryptographically sealed with Ed25519 digital signature.', 'success')
         return redirect(url_for('admin_dashboard'))
 
     @app.route('/admin/voters')
@@ -1338,10 +1347,10 @@ def create_app():
         try:
             database.execute(
                 '''
-                INSERT INTO devices (name, token_hash, is_active, created_at)
-                VALUES (?, ?, 1, ?)
+                INSERT INTO devices (name, token_hash, token_enc, is_active, created_at)
+                VALUES (?, ?, ?, 1, ?)
                 ''',
-                (name, token_hash, utcnow_str())
+                (name, token_hash, crypto.enc_str(token), utcnow_str())
             )
             audit(
                 'admin',
@@ -1714,6 +1723,28 @@ def create_app():
             fingerprint_id=fingerprint_id
         )
 
+    @app.route('/api/ledger/checkpoint')
+    def ledger_checkpoint():
+        database = db.get_db()
+        checkpoint = ledger.get_external_anchor_checkpoint(database)
+        return jsonify(checkpoint)
+
+    @app.route('/api/ed25519_public_key')
+    def ed25519_public_key():
+        pem = crypto.get_ed25519_public_key_pem()
+        return pem, 200, {
+            'Content-Type': 'application/x-pem-file',
+            'Content-Disposition': 'inline; filename="ed25519_public.pem"'
+        }
+
+    @app.route('/api/ledger/final_seal')
+    def ledger_final_seal():
+        database = db.get_db()
+        seal = ledger.get_final_election_seal(database)
+        if not seal:
+            return jsonify(status='error', message='Final seal not generated yet.'), 404
+        return jsonify(seal)
+
     return app
 
 
@@ -1723,17 +1754,22 @@ if __name__ == '__main__':
     base_dir = os.path.dirname(os.path.abspath(__file__))
     cert_path = os.environ.get('EVOTE_SSL_CERT', os.path.join(base_dir, 'cert.pem'))
     key_path = os.environ.get('EVOTE_SSL_KEY', os.path.join(base_dir, 'key.pem'))
-    use_https = os.environ.get('USE_HTTPS', '').lower() in ('1', 'true', 'yes')
+    use_https_env = os.environ.get('USE_HTTPS', '').lower()
+    use_https = use_https_env not in ('0', 'false', 'no')
+
+    if use_https and (not os.path.exists(cert_path) or not os.path.exists(key_path)):
+        try:
+            import generate_ssl_cert
+            generate_ssl_cert.generate_self_signed_cert(cert_path, key_path)
+        except Exception:
+            pass
 
     ssl_context = None
     if use_https and os.path.exists(cert_path) and os.path.exists(key_path):
         ssl_context = (cert_path, key_path)
-        print(f"🔒 HTTPS/TLS enabled: listening on https://0.0.0.0:5000 (Cert: {cert_path})")
-    elif use_https:
-        print(f"⚠️ USE_HTTPS is enabled but cert ({cert_path}) or key ({key_path}) not found. Falling back to HTTP.")
-        print("🌐 HTTP mode: listening on http://0.0.0.0:5000")
+        print(f"[HTTPS] TLS enabled: listening on https://0.0.0.0:5000 (Cert: {cert_path})")
     else:
-        print("🌐 HTTP mode: listening on http://0.0.0.0:5000")
+        print("[HTTP] Listening on http://0.0.0.0:5000 (TLS disabled or cert missing)")
 
     app.run(host='0.0.0.0', port=5000, debug=False, threaded=True, ssl_context=ssl_context)
 

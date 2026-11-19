@@ -6,39 +6,39 @@
 <section class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">
         <div>
-            <h2 style="margin: 0;">📜 Archived Election Result</h2>
-            <span style="color: #64748b; font-size: 0.95rem;">Archive Record #{{ archive['id'] }}</span>
+            <h2 style="margin: 0;">Archived Election Result</h2>
+            <span style="color: #6b7280; font-size: 13px;">Archive Record #{{ archive['id'] }}</span>
         </div>
         <div style="display: flex; gap: 10px;">
-            <a class="button secondary" href="{{ url_for('results_bp.archives_list') }}">← Back to Archives</a>
-            <a class="button" href="{{ url_for('results_bp.archive_pdf', archive_id=archive['id']) }}" style="background: #0284c7; font-weight: 600;">
-                📥 Download Official PDF
+            <a class="button secondary" href="{{ url_for('results_bp.archives_list') }}">Back to Archives</a>
+            <a class="button" href="{{ url_for('results_bp.archive_pdf', archive_id=archive['id']) }}">
+                Download Official PDF
             </a>
         </div>
     </div>
 
     <!-- Winner Announcement Banner -->
     {% if winner %}
-        <div style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 2px solid #86efac; border-radius: 8px; padding: 20px; margin-bottom: 25px; display: flex; align-items: center; gap: 18px;">
-            <div style="font-size: 2.8rem;">🏆</div>
+        <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 18px 20px; margin-bottom: 24px; display: flex; align-items: center; gap: 18px;">
+            <div style="font-weight: 700; font-size: 12px; letter-spacing: 0.05em; background: #166534; color: white; padding: 6px 12px; border-radius: 4px;">WINNER</div>
             <div>
-                <span style="font-size: 0.85rem; font-weight: bold; text-transform: uppercase; color: #166534; letter-spacing: 0.05em;">Election Winner</span>
-                <h3 style="margin: 4px 0 6px 0; font-size: 1.6rem; color: #14532d;">{{ winner['name'] }}</h3>
-                <p style="margin: 0; color: #15803d; font-size: 1rem;">
+                <span style="font-size: 12px; font-weight: 600; text-transform: uppercase; color: #166534; letter-spacing: 0.05em;">Elected Candidate</span>
+                <h3 style="margin: 4px 0 6px 0; font-size: 18px; color: #14532d;">{{ winner['name'] }}</h3>
+                <p style="margin: 0; color: #15803d; font-size: 14px;">
                     Elected with <strong>{{ winner['vote_count'] }}</strong> vote(s)
                     {% if total_votes > 0 %}
                         ({{ "%.1f"|format((winner['vote_count'] / total_votes) * 100) }}% of total votes)
                     {% endif %}
-                    • Symbol: <strong>{{ winner['symbol_code'] or '-' }}</strong>
+                    - Symbol: <strong>{{ winner['symbol_code'] or '-' }}</strong>
                 </p>
             </div>
         </div>
     {% elif is_tie %}
-        <div style="background: #fffbeb; border: 2px solid #fde68a; border-radius: 8px; padding: 18px; margin-bottom: 25px; display: flex; align-items: center; gap: 15px;">
-            <div style="font-size: 2.4rem;">⚖️</div>
+        <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 18px 20px; margin-bottom: 24px; display: flex; align-items: center; gap: 15px;">
+            <div style="font-weight: 700; font-size: 12px; letter-spacing: 0.05em; background: #92400e; color: white; padding: 6px 12px; border-radius: 4px;">TIED</div>
             <div>
-                <h3 style="margin: 0 0 4px 0; color: #92400e;">Election Result Tied</h3>
-                <p style="margin: 0; color: #b45309;">Two or more leading candidates received an identical number of votes.</p>
+                <h3 style="margin: 0 0 4px 0; color: #92400e; font-size: 16px;">Election Result Tied</h3>
+                <p style="margin: 0; color: #b45309; font-size: 14px;">Two or more leading candidates received an identical number of votes.</p>
             </div>
         </div>
     {% endif %}
@@ -52,16 +52,16 @@
         </tr>
         <tr>
             <th>Status</th>
-            <td><span class="badge" style="background: #64748b; color: white;">ARCHIVED & SEALED</span></td>
+            <td><span class="badge">Archived & Sealed</span></td>
         </tr>
         <tr>
             <th>Voting Period</th>
-            <td>{{ archive['start_at'] or 'N/A' }} ➔ {{ archive['end_at'] or 'N/A' }}</td>
+            <td>{{ archive['start_at'] or 'N/A' }} to {{ archive['end_at'] or 'N/A' }}</td>
         </tr>
         <tr>
             <th>Total Votes Cast</th>
             <td>
-                <span class="badge" style="background: #0284c7; color: white; font-size: 1rem; padding: 4px 10px;">
+                <span class="badge" style="font-size: 14px; padding: 4px 10px;">
                     {{ total_votes }}
                 </span>
             </td>
@@ -82,7 +82,7 @@
         <table>
             <thead>
                 <tr>
-                    <th style="width: 70px;">Rank</th>
+                    <th style="width: 80px;">Rank</th>
                     <th>Candidate</th>
                     <th>Symbol</th>
                     <th style="width: 100px;">Votes</th>
@@ -93,36 +93,28 @@
                 {% for c in candidates %}
                 <tr style="{% if c.get('rank') == 1 and not is_tie and total_votes > 0 %}background-color: #f0fdf4; font-weight: 600;{% endif %}">
                     <td>
-                        {% if c.get('rank') == 1 and not is_tie and total_votes > 0 %}
-                            🥇 #1
-                        {% elif c.get('rank') == 2 and total_votes > 0 %}
-                            🥈 #2
-                        {% elif c.get('rank') == 3 and total_votes > 0 %}
-                            🥉 #3
-                        {% else %}
-                            #{{ c.get('rank', '-') }}
-                        {% endif %}
+                        #{{ c.get('rank', '-') }}
                         {% if c.get('tie') %}(Tie){% endif %}
                     </td>
                     <td>
                         <strong>{{ c['name'] }}</strong>
                         {% if c.get('rank') == 1 and not is_tie and total_votes > 0 %}
-                            <span style="background: #16a34a; color: white; font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">Winner</span>
+                            <span class="badge badge-success" style="margin-left: 6px;">Winner</span>
                         {% endif %}
                     </td>
                     <td>{{ c['symbol_code'] or '-' }}</td>
                     <td>
-                        <span class="badge" style="background: #0284c7; color: white; font-size: 0.95rem;">
+                        <span class="badge">
                             {{ c['vote_count'] }}
                         </span>
                     </td>
                     <td>
                         {% set pct = (c['vote_count'] / total_votes * 100) if total_votes > 0 else 0 %}
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <div style="flex: 1; background: #e2e8f0; height: 10px; border-radius: 5px; overflow: hidden;">
-                                <div style="background: {% if c.get('rank') == 1 %}#10b981{% else %}#0284c7{% endif %}; width: {{ pct }}%; height: 100%;"></div>
+                            <div style="flex: 1; background: #e5e7eb; height: 10px; border-radius: 5px; overflow: hidden;">
+                                <div style="background: {% if c.get('rank') == 1 %}#006a4e{% else %}#4b5563{% endif %}; width: {{ pct }}%; height: 100%;"></div>
                             </div>
-                            <span style="font-size: 0.85rem; width: 45px; text-align: right;">{{ "%.1f"|format(pct) }}%</span>
+                            <span style="font-size: 12px; width: 45px; text-align: right;">{{ "%.1f"|format(pct) }}%</span>
                         </div>
                     </td>
                 </tr>
@@ -134,9 +126,9 @@
     {% endif %}
 
     <div style="margin-top: 30px; display: flex; gap: 10px;">
-        <a class="button secondary" href="{{ url_for('results_bp.archives_list') }}">← Back to Archives</a>
-        <a class="button" href="{{ url_for('results_bp.archive_pdf', archive_id=archive['id']) }}" style="background: #0284c7;">
-            📥 Download Official PDF
+        <a class="button secondary" href="{{ url_for('results_bp.archives_list') }}">Back to Archives</a>
+        <a class="button" href="{{ url_for('results_bp.archive_pdf', archive_id=archive['id']) }}">
+            Download Official PDF
         </a>
     </div>
 </section>

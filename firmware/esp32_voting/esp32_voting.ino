@@ -28,6 +28,8 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <Adafruit_Fingerprint.h>
+#include <mbedtls/md.h>
+#include <time.h>
 #include "config.h"
 
 #if USE_TOUCHSCREEN
@@ -181,6 +183,8 @@ void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) {
     digitalWrite(STATUS_LED, HIGH);
     printStatus("Connected! IP Address: " + WiFi.localIP().toString());
+    // Synchronize system clock with NTP for replay protection timestamps
+    configTime(6 * 3600, 0, "pool.ntp.org", "time.google.com");
     beep(150, 1);
   } else {
     digitalWrite(STATUS_LED, LOW);
@@ -189,7 +193,45 @@ void connectWiFi() {
 }
 
 // =========================================================================
-// API Helpers (HTTPS / HTTP)
+// Cryptographic Nonce & HMAC Replay Protection Helpers
+// =========================================================================
+String generateNonce128() {
+  char nonce[33];
+  snprintf(nonce, sizeof(nonce), "%08x%08x%08x%08x",
+           esp_random(), esp_random(), esp_random(), esp_random());
+  return String(nonce);
+}
+
+long getEpochTime() {
+  time_t now;
+  time(&now);
+  if (now > 100000000) {
+    return (long)now;
+  }
+  // Fallback timestamp if NTP sync is still in progress
+  return (long)(1763590000 + (millis() / 1000));
+}
+
+String computeHmacSha256(const String &key, const String &payload) {
+  byte hmacResult[32];
+  mbedtls_md_context_t ctx;
+  mbedtls_md_type_t md_type = MBEDTLS_MD_SHA256;
+  mbedtls_md_init(&ctx);
+  mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(md_type), 1);
+  mbedtls_md_hmac_starts(&ctx, (const unsigned char*)key.c_str(), key.length());
+  mbedtls_md_hmac_update(&ctx, (const unsigned char*)payload.c_str(), payload.length());
+  mbedtls_md_hmac_finish(&ctx, hmacResult);
+  mbedtls_md_free(&ctx);
+
+  char hexStr[65];
+  for (int i = 0; i < 32; i++) {
+    snprintf(hexStr + (i * 2), 3, "%02x", hmacResult[i]);
+  }
+  return String(hexStr);
+}
+
+// =========================================================================
+// API Helpers (HTTPS / TLS Pinning + Nonce/Timestamp Replay Protection)
 // =========================================================================
 String sendPostRequest(const String &endpoint, const String &jsonPayload, int &httpCode) {
   if (WiFi.status() != WL_CONNECTED) {
@@ -205,14 +247,26 @@ String sendPostRequest(const String &endpoint, const String &jsonPayload, int &h
 
   if (url.startsWith("https://")) {
     WiFiClientSecure secureClient;
-    secureClient.setInsecure(); // Trust local self-signed SSL certificates
+    #ifdef SERVER_CERT_PEM
+    secureClient.setCACert(SERVER_CERT_PEM); // Pinned TLS Certificate
+    #else
+    secureClient.setInsecure();
+    #endif
     http.begin(secureClient, url);
   } else {
     http.begin(url);
   }
 
+  String nonce = generateNonce128();
+  long currentTs = getEpochTime();
+  String sigPayload = nonce + "|" + String(currentTs) + "|" + jsonPayload;
+  String signature = computeHmacSha256(DEVICE_TOKEN, sigPayload);
+
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", DEVICE_TOKEN);
+  http.addHeader("X-Nonce", nonce);
+  http.addHeader("X-Timestamp", String(currentTs));
+  http.addHeader("X-Signature", signature);
 
   httpCode = http.POST(jsonPayload);
   String response = http.getString();
@@ -234,13 +288,25 @@ String sendGetRequest(const String &endpoint, int &httpCode) {
 
   if (url.startsWith("https://")) {
     WiFiClientSecure secureClient;
-    secureClient.setInsecure(); // Trust local self-signed SSL certificates
+    #ifdef SERVER_CERT_PEM
+    secureClient.setCACert(SERVER_CERT_PEM); // Pinned TLS Certificate
+    #else
+    secureClient.setInsecure();
+    #endif
     http.begin(secureClient, url);
   } else {
     http.begin(url);
   }
 
+  String nonce = generateNonce128();
+  long currentTs = getEpochTime();
+  String sigPayload = nonce + "|" + String(currentTs) + "|";
+  String signature = computeHmacSha256(DEVICE_TOKEN, sigPayload);
+
   http.addHeader("X-Device-Token", DEVICE_TOKEN);
+  http.addHeader("X-Nonce", nonce);
+  http.addHeader("X-Timestamp", String(currentTs));
+  http.addHeader("X-Signature", signature);
 
   httpCode = http.GET();
   String response = http.getString();

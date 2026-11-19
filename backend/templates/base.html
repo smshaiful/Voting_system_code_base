@@ -3,31 +3,62 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Smart E-Voting{% endblock %}</title>
+    <title>{% block title %}Smart E-Voting - Bangladesh Election Commission{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-<header class="topbar">
-    <h1><a href="{{ url_for('index') }}">ESP32 Smart E-Voting</a></h1>
-    <nav>
-        {% if current_admin %}
-            <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
-            <a href="{{ url_for('election_config') }}">Election</a>
-            <a href="{{ url_for('voters_list') }}">Voters</a>
-            <a href="{{ url_for('candidates_list') }}">Candidates</a>
-            <a href="{{ url_for('devices_list') }}">Devices</a>
-            <a href="{{ url_for('admins_list') }}">Admins</a>
-            <a href="/admin/results">Results</a>
-            <a href="{{ url_for('results_bp.archives_list') }}">Archives</a>
+<header class="site-header">
+    <div class="gov-top-banner">
+        <div class="header-inner">
+            <div class="logo-box logo-left">
+                <a href="{{ url_for('index') }}" title="গণপ্রজাতন্ত্রী বাংলাদেশ সরকার">
+                    <img src="{{ url_for('static', filename='images/bd_logo.png') }}" alt="Government of Bangladesh" class="gov-logo">
+                </a>
+            </div>
 
+            <div class="header-center-text">
+                <div class="gov-name-bn">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার</div>
+                <div class="gov-name-en">Government of the People's Republic of Bangladesh</div>
+                <h1 class="portal-main-title"><a href="{{ url_for('index') }}">বাংলাদেশ নির্বাচন কমিশন</a></h1>
+                <div class="portal-sub-title">স্মার্ট ইলেকট্রনিক ভোটিং মেশিন (EVM) ম্যানেজমেন্ট সিস্টেম</div>
+            </div>
 
-            <form method="post" action="{{ url_for('logout') }}" class="inline-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit">Logout ({{ current_admin['username'] }})</button>
-            </form>
-        {% else %}
-            <a href="{{ url_for('login') }}">Login</a>
-        {% endif %}
+            <div class="logo-box logo-right">
+                <a href="{{ url_for('index') }}" title="বাংলাদেশ নির্বাচন কমিশন">
+                    <img src="{{ url_for('static', filename='images/ec_logo.png') }}" alt="Bangladesh Election Commission" class="gov-logo">
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <nav class="main-navigation">
+        <div class="nav-inner">
+            <div class="nav-links">
+                {% if current_admin %}
+                    <a href="{{ url_for('admin_dashboard') }}" class="nav-item">Dashboard</a>
+                    <a href="{{ url_for('election_config') }}" class="nav-item">Election</a>
+                    <a href="{{ url_for('voters_list') }}" class="nav-item">Voters</a>
+                    <a href="{{ url_for('candidates_list') }}" class="nav-item">Candidates</a>
+                    <a href="{{ url_for('devices_list') }}" class="nav-item">Devices</a>
+                    <a href="{{ url_for('admins_list') }}" class="nav-item">Admins</a>
+                    <a href="/admin/results" class="nav-item">Results</a>
+                    <a href="{{ url_for('results_bp.archives_list') }}" class="nav-item">Archives</a>
+                {% else %}
+                    <a href="{{ url_for('index') }}" class="nav-item">Home</a>
+                    <a href="{{ url_for('login') }}" class="nav-item">Login</a>
+                {% endif %}
+            </div>
+
+            {% if current_admin %}
+                <div class="nav-auth">
+                    <span class="admin-label">Admin: <strong>{{ current_admin['username'] }}</strong></span>
+                    <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="logout-btn">Logout</button>
+                    </form>
+                </div>
+            {% endif %}
+        </div>
     </nav>
 </header>
 
@@ -44,5 +75,18 @@
 
     {% block content %}{% endblock %}
 </main>
+
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div class="footer-info">
+            <p class="footer-office">বাংলাদেশ নির্বাচন কমিশন সচিবালয়</p>
+            <p class="footer-address">নির্বাচন ভবন, প্লট নং- ই-১৪/জেড, আগারগাঁও, ঢাকা-১২০৭</p>
+        </div>
+        <div class="footer-meta">
+            <p>&copy; বাংলাদেশ নির্বাচন কমিশন | সর্বস্বত্ব সংরক্ষিত</p>
+            <p class="footer-security">Smart EVM Security &bull; End-to-End Encrypted &bull; Audit Ledger Verified</p>
+        </div>
+    </div>
+</footer>
 </body>
 </html>

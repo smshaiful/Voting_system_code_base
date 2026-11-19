@@ -17,12 +17,12 @@
 
         <label>
             Candidate Name
-            <input type="text" name="name" value="{{ candidate['name'] if candidate else '' }}" required minlength="2" maxlength="120">
+            <input type="text" name="name" value="{{ candidate['name'] if candidate else '' }}" required minlength="2" maxlength="120" placeholder="Full name of candidate">
         </label>
 
         <label>
             Symbol Code (optional text)
-            <input type="text" name="symbol_code" value="{{ candidate['symbol_code'] if candidate else '' }}" maxlength="30">
+            <input type="text" name="symbol_code" value="{{ candidate['symbol_code'] if candidate else '' }}" maxlength="30" placeholder="e.g. BOAT, PADDY, PLOW">
         </label>
 
         <label>
@@ -33,11 +33,11 @@
         {% if candidate and candidate['symbol_file'] %}
             <p>
                 Current symbol:<br>
-                <img src="{{ url_for('images_bp.candidate_symbol', candidate_id=candidate['id']) }}" width="70" alt="Candidate symbol">
+                <img src="{{ url_for('images_bp.candidate_symbol', candidate_id=candidate['id']) }}" width="70" alt="Candidate symbol" style="border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px; margin-top: 6px;">
             </p>
         {% endif %}
 
-        <label class="checkbox-label">
+        <label class="checkbox-label" style="margin-top: 14px;">
             <input
                 type="checkbox"
                 name="is_active"
@@ -48,14 +48,17 @@
         </label>
 
         {% if not candidate %}
-        <label style="border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 14px;">
-            <span style="color: #b91c1c; font-weight: bold;">🔒 Admin Password Verification</span>
-            <input type="password" name="current_admin_password" placeholder="Enter your current admin password to confirm" required>
+        <label style="border-top: 1px solid #e5e7eb; padding-top: 14px; margin-top: 16px;">
+            <span style="font-weight: 600; color: #111827; display: block; margin-bottom: 4px;">Admin Password Verification</span>
+            <span style="font-size: 12px; color: #6b7280; display: block; margin-bottom: 6px;">Please confirm with your current admin password to add a new candidate.</span>
+            <input type="password" name="current_admin_password" placeholder="Enter current admin password" required>
         </label>
         {% endif %}
 
-        <button type="submit" style="margin-top: 15px;">Save Candidate</button>
-        <a class="button secondary" href="{{ url_for('candidates_list') }}">Cancel</a>
+        <div style="margin-top: 20px; display: flex; gap: 10px;">
+            <button type="submit">Save Candidate</button>
+            <a class="button secondary" href="{{ url_for('candidates_list') }}">Cancel</a>
+        </div>
     </form>
 </section>
 {% endblock %}

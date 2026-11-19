@@ -4,66 +4,77 @@
 
 {% block content %}
 <section class="card">
-    <h2>Candidates</h2>
+    <h2>Election Candidates</h2>
 
-    <p>
+    <p style="color: #4b5563;">
         Election state: <span class="badge">{{ election['status'] }}</span>
         {% if not can_edit %}
-            — candidate modification is locked.
+            - candidate modification is locked.
         {% endif %}
     </p>
 
     {% if can_edit %}
         <p>
-            <a class="button" href="{{ url_for('candidate_new') }}">Add Candidate</a>
+            <a class="button" href="{{ url_for('candidate_new') }}">Add New Candidate</a>
         </p>
     {% endif %}
 
     <table>
-        <tr>
-            <th>ID</th>
-            <th>Symbol</th>
-            <th>Name</th>
-            <th>Symbol Code</th>
-            <th>Active</th>
-            <th>Actions</th>
-        </tr>
+        <thead>
+            <tr>
+                <th style="width: 50px;">ID</th>
+                <th style="width: 60px;">Symbol</th>
+                <th>Candidate Name</th>
+                <th>Symbol Code</th>
+                <th style="width: 100px;">Status</th>
+                <th style="text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for candidate in candidates %}
+            <tr>
+                <td>{{ candidate['id'] }}</td>
+                <td>
+                    {% if candidate['symbol_file'] %}
+                        <img src="{{ url_for('images_bp.candidate_symbol', candidate_id=candidate['id']) }}" width="36" height="36" alt="symbol" style="object-fit: contain;">
+                    {% else %}
+                        <span style="color: #9ca3af;">-</span>
+                    {% endif %}
+                </td>
+                <td><strong>{{ candidate['name'] }}</strong></td>
+                <td><code>{{ candidate['symbol_code'] or '-' }}</code></td>
+                <td>
+                    {% if candidate['is_active'] %}
+                        <span class="badge badge-success">Active</span>
+                    {% else %}
+                        <span class="badge">Inactive</span>
+                    {% endif %}
+                </td>
+                <td class="actions" style="text-align: right;">
+                    {% if can_edit %}
+                        <a href="{{ url_for('candidate_edit', candidate_id=candidate['id']) }}">Edit</a>
 
-        {% for candidate in candidates %}
-        <tr>
-            <td>{{ candidate['id'] }}</td>
-            <td>
-                {% if candidate['symbol_file'] %}
-                    <img src="{{ url_for('images_bp.candidate_symbol', candidate_id=candidate['id']) }}" width="36" alt="symbol">
-                {% else %}
-                    -
-                {% endif %}
-            </td>
-            <td>{{ candidate['name'] }}</td>
-            <td>{{ candidate['symbol_code'] or '-' }}</td>
-            <td>{{ 'Yes' if candidate['is_active'] else 'No' }}</td>
-            <td class="actions">
-                {% if can_edit %}
-                    <a href="{{ url_for('candidate_edit', candidate_id=candidate['id']) }}">Edit</a>
-
-                    <form
-                        method="post"
-                        action="{{ url_for('candidate_delete', candidate_id=candidate['id']) }}"
-                        class="inline-form"
-                        onsubmit="return promptAdminPassword(this, 'Delete candidate \'{{ candidate['name'] }}\'?');"
-                    >
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <input type="hidden" name="current_admin_password" value="">
-                        <button type="submit" class="danger-link">Delete</button>
-                    </form>
-                {% endif %}
-            </td>
-        </tr>
-        {% else %}
-        <tr>
-            <td colspan="6">No candidates found.</td>
-        </tr>
-        {% endfor %}
+                        <form
+                            method="post"
+                            action="{{ url_for('candidate_delete', candidate_id=candidate['id']) }}"
+                            class="inline-form"
+                            onsubmit="return promptAdminPassword(this, 'Delete candidate \'{{ candidate['name'] }}\'?');"
+                        >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="current_admin_password" value="">
+                            <button type="submit" class="danger-link">Delete</button>
+                        </form>
+                    {% else %}
+                        <span style="color: #9ca3af; font-size: 13px;">Locked</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align: center; color: #6b7280;">No candidates registered yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
     </table>
 </section>
 

@@ -4,39 +4,54 @@
 
 {% block content %}
 <section class="card">
-    <h2>Fingerprint Enrollment</h2>
+    <h2>Biometric Fingerprint Enrollment</h2>
 
     <table>
-        <tr>
-            <th>Voter</th>
-            <td>{{ voter['name'] }}</td>
-        </tr>
-        <tr>
-            <th>Roll</th>
-            <td>{{ voter['roll_no'] or '-' }}</td>
-        </tr>
-        <tr>
-            <th>Current Fingerprint ID</th>
-            <td>{{ voter['fingerprint_id'] or 'Not enrolled' }}</td>
-        </tr>
-        <tr>
-            <th>Election State</th>
-            <td><span class="badge">{{ election['status'] }}</span></td>
-        </tr>
+        <thead>
+            <tr>
+                <th style="width: 240px;">Parameter</th>
+                <th>Voter Information</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Voter Name</td>
+                <td><strong>{{ voter['name'] }}</strong></td>
+            </tr>
+            <tr>
+                <td>Roll / ID</td>
+                <td><code>{{ voter['roll_no'] or '-' }}</code></td>
+            </tr>
+            <tr>
+                <td>Current Fingerprint ID</td>
+                <td>
+                    {% if voter['fingerprint_id'] %}
+                        <span class="badge badge-success">Enrolled (#{{ voter['fingerprint_id'] }})</span>
+                    {% else %}
+                        <span class="badge">Not enrolled</span>
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td>Election State</td>
+                <td><span class="badge">{{ election['status'] }}</span></td>
+            </tr>
+        </tbody>
     </table>
 
     {% if not can_edit %}
-        <p class="warning">
+        <div class="warning">
             Fingerprint enrollment is locked because the election is not in DRAFT state.
-        </p>
-        <a class="button secondary" href="{{ url_for('voters_list') }}">Back to Voters</a>
+        </div>
+        <div style="margin-top: 15px;">
+            <a class="button secondary" href="{{ url_for('voters_list') }}">Back to Voters</a>
+        </div>
     {% elif enrollment and enrollment['status'] == 'PENDING' %}
-        <p>
-            A pending enrollment request exists.
-            It will expire at <strong>{{ enrollment['expires_at'] }} UTC</strong>.
-        </p>
+        <div class="flash warning">
+            <strong>Active Enrollment Session:</strong> A pending fingerprint enrollment request exists and will expire at <strong>{{ enrollment['expires_at'] }} UTC</strong>.
+        </div>
 
-        <p><strong>Enrollment token for ESP32 / curl testing:</strong></p>
+        <p><strong>Device Enrollment Token:</strong></p>
         <p><code class="token">{{ enrollment_token }}</code></p>
 
         <div class="section-actions">
@@ -48,14 +63,14 @@
                 class="inline-form"
             >
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="danger">Cancel Enrollment</button>
+                <button type="submit" class="button danger">Cancel Enrollment</button>
             </form>
 
             <a class="button secondary" href="{{ url_for('voters_list') }}">Back to Voters</a>
         </div>
 
         <details>
-            <summary>API testing hints</summary>
+            <summary style="cursor: pointer; color: #4b5563; font-weight: 500;">API Verification & Terminal Hints</summary>
             <pre>
 GET /api/enrollment/active
 Header: X-Device-Token: YOUR_DEVICE_TOKEN
@@ -67,7 +82,7 @@ Headers:
 
 Body:
 {
-  "enrollment_token": "TOKEN_SHOWN_ABOVE",
+  "enrollment_token": "{{ enrollment_token }}",
   "fingerprint_id": 101
 }
             </pre>
@@ -79,7 +94,7 @@ Body:
                 <span class="badge">{{ enrollment['status'] }}</span>
             </p>
         {% else %}
-            <p>No enrollment request yet.</p>
+            <p style="color: #4b5563;">No active biometric enrollment request for this voter.</p>
         {% endif %}
 
         <div class="section-actions">

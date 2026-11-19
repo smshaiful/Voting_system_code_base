@@ -68,6 +68,8 @@ def auto_close_expired_election():
 
         if election and election['status'] == 'ACTIVE' and election['end_at']:
             if utcnow_str() >= election['end_at']:
+                # Flush pending RAM batch before closing
+                flush_shuffle_pool(database, force=True)
                 database.execute(
                     '''
                     UPDATE election
@@ -85,6 +87,10 @@ def auto_close_expired_election():
                     'ELECTION_AUTO_CLOSED',
                     f'end_at={election["end_at"]}'
                 )
+                database.commit()
+
+                # Generate cryptographic final election seal with Ed25519
+                ledger.generate_final_election_seal(database)
                 database.commit()
     except sqlite3.OperationalError:
         pass
@@ -260,7 +266,59 @@ def build_result_pdf(election, results, published_by=None):
     ]))
 
     elements.append(table)
-    elements.append(Spacer(1, 18))
+    elements.append(Spacer(1, 14))
+
+    # Cryptographic Final Election Seal & QR Code
+    seal_package = ledger.get_final_election_seal()
+    if seal_package:
+        seal_data = seal_package.get('seal_data', {})
+        seal_sig = seal_package.get('signature', '')
+        fp = seal_package.get('public_key_fingerprint', '')
+
+        qr_text = json.dumps({
+            'seal': 'FINAL_ELECTION_SEAL',
+            'election_id': seal_data.get('election_id'),
+            'total_votes': seal_data.get('total_votes'),
+            'tail_hash': seal_data.get('final_ledger_tail_hash'),
+            'sig': seal_sig,
+            'closed_at': seal_data.get('closed_at')
+        }, separators=(',', ':'))
+
+        try:
+            from reportlab.graphics.barcode import qr
+            from reportlab.graphics.shapes import Drawing
+            qr_widget = qr.QrCodeWidget(qr_text)
+            bounds = qr_widget.getBounds()
+            w = bounds[2] - bounds[0]
+            h = bounds[3] - bounds[1]
+            qr_size = 100
+            drawing = Drawing(qr_size, qr_size, transform=[qr_size / w, 0, 0, qr_size / h, 0, 0])
+            drawing.add(qr_widget)
+
+            seal_info = [
+                Paragraph('<b>Official Cryptographic Final Seal (Ed25519)</b>', styles['Normal']),
+                Spacer(1, 4),
+                Paragraph(f"<b>Seal Status:</b> Verified & Sealed at {safe_text(seal_data.get('closed_at'), unicode_ok)}", cell_style),
+                Paragraph(f"<b>Ledger Tail Hash:</b> {seal_data.get('final_ledger_tail_hash', '')[:28]}...", cell_style),
+                Paragraph(f"<b>Ed25519 Signature:</b> {seal_sig[:32]}...", cell_style),
+                Paragraph(f"<b>Public Key Fingerprint:</b> {fp[:32]}...", cell_style),
+                Paragraph("<font size='7' color='grey'>Scan QR code to independently verify this official election result using verify_ledger.py without access to server secrets.</font>", cell_style),
+            ]
+
+            seal_table = Table([[drawing, seal_info]], colWidths=[110, 360])
+            seal_table.setStyle(TableStyle([
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8fafc')),
+                ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#cbd5e1')),
+                ('TOPPADDING', (0, 0), (-1, -1), 6),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+                ('LEFTPADDING', (0, 0), (-1, -1), 6),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+            ]))
+            elements.append(seal_table)
+            elements.append(Spacer(1, 14))
+        except Exception:
+            pass
 
     privacy_note = (
         'Privacy note: This report contains aggregate vote counts only. '
@@ -294,11 +352,29 @@ def results_dashboard():
 
     published_by = get_published_by_name(database, election)
 
+    final_seal = ledger.get_final_election_seal(database)
+    final_seal_qr = None
+    if final_seal:
+        qr_text = json.dumps({
+            'seal': 'FINAL_ELECTION_SEAL',
+            'election_id': final_seal['seal_data'].get('election_id'),
+            'total_votes': final_seal['seal_data'].get('total_votes'),
+            'tail_hash': final_seal['seal_data'].get('final_ledger_tail_hash'),
+            'sig': final_seal.get('signature'),
+            'closed_at': final_seal['seal_data'].get('closed_at')
+        }, separators=(',', ':'))
+        try:
+            final_seal_qr = ledger.generate_qr_base64(qr_text, size=180)
+        except Exception:
+            pass
+
     return render_template(
         'results.html',
         election=election,
         results=results,
-        published_by=published_by
+        published_by=published_by,
+        final_seal=final_seal,
+        final_seal_qr=final_seal_qr
     )
 
 
@@ -313,6 +389,9 @@ def results_generate():
         return redirect(url_for('admin_dashboard'))
 
     if election['status'] == 'CLOSED':
+        # Flush pending RAM batch
+        flush_shuffle_pool(database, force=True)
+
         database.execute(
             '''
             UPDATE election
@@ -328,7 +407,11 @@ def results_generate():
             'RESULTS_GENERATED',
             'Result generated from closed election'
         )
-        flash('Results generated successfully.', 'success')
+        # Ensure Final Election Seal is generated
+        if not ledger.get_final_election_seal(database):
+            ledger.generate_final_election_seal(database)
+
+        flash('Results generated successfully and cryptographically sealed.', 'success')
     else:
         audit(
             'admin',

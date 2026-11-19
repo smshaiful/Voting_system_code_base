@@ -4,54 +4,66 @@
 
 {% block content %}
 <section class="card">
-    <h2>Admin Dashboard</h2>
+    <h2>Administrative Dashboard</h2>
 
     {% if not data.db_ready %}
-        <p class="error">Database not ready: {{ data.error }}</p>
+        <div class="flash error">Database not ready: {{ data.error }}</div>
     {% elif not election %}
-        <p class="error">Election row not found.</p>
+        <div class="flash error">Election configuration record not found.</div>
     {% else %}
         <table>
-            <tr>
-                <th>Election Title</th>
-                <td>{{ election['title'] }}</td>
-            </tr>
-            <tr>
-                <th>Election State</th>
-                <td><span class="badge">{{ election['status'] }}</span></td>
-            </tr>
-            <tr>
-                <th>Start At</th>
-                <td>{{ election['start_at'] or '-' }}</td>
-            </tr>
-            <tr>
-                <th>End At</th>
-                <td>{{ election['end_at'] or '-' }}</td>
-            </tr>
-            <tr>
-                <th>Voters</th>
-                <td>{{ data.voter_count }}</td>
-            </tr>
-            <tr>
-                <th>Enrolled Voters</th>
-                <td>{{ data.enrolled_voter_count }}</td>
-            </tr>
-            <tr>
-                <th>Active Candidates</th>
-                <td>{{ data.candidate_count }}</td>
-            </tr>
-            <tr>
-                <th>Final Votes</th>
-                <td>{{ data.final_vote_count }}</td>
-            </tr>
-            <tr>
-                <th>Pending Enrollments</th>
-                <td>{{ data.pending_enrollment_count }}</td>
-            </tr>
-            <tr>
-                <th>Active Devices</th>
-                <td>{{ data.device_count }}</td>
-            </tr>
+            <thead>
+                <tr>
+                    <th style="width: 260px;">Election Parameter</th>
+                    <th>Current Value / Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Election Title</td>
+                    <td><strong>{{ election['title'] }}</strong></td>
+                </tr>
+                <tr>
+                    <td>Election State</td>
+                    <td>
+                        <span class="badge {% if election['status'] == 'ACTIVE' %}badge-success{% elif election['status'] == 'READY' %}badge-info{% elif election['status'] == 'CLOSED' %}badge-warning{% endif %}">
+                            {{ election['status'] }}
+                        </span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>Start Time (UTC)</td>
+                    <td>{{ election['start_at'] or '-' }}</td>
+                </tr>
+                <tr>
+                    <td>End Time (UTC)</td>
+                    <td>{{ election['end_at'] or '-' }}</td>
+                </tr>
+                <tr>
+                    <td>Registered Voters</td>
+                    <td>{{ data.voter_count }}</td>
+                </tr>
+                <tr>
+                    <td>Enrolled Biometric Voters</td>
+                    <td>{{ data.enrolled_voter_count }}</td>
+                </tr>
+                <tr>
+                    <td>Active Candidates</td>
+                    <td>{{ data.candidate_count }}</td>
+                </tr>
+                <tr>
+                    <td>Final Votes Cast</td>
+                    <td><strong>{{ data.final_vote_count }}</strong></td>
+                </tr>
+                <tr>
+                    <td>Pending Enrollments</td>
+                    <td>{{ data.pending_enrollment_count }}</td>
+                </tr>
+                <tr>
+                    <td>Registered Devices</td>
+                    <td>{{ data.device_count }}</td>
+                </tr>
+            </tbody>
         </table>
 
         <div class="section-actions">
@@ -71,19 +83,23 @@
 
                 <form method="post" action="{{ url_for('election_return_draft') }}" class="inline-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="secondary">Return to DRAFT</button>
+                    <button type="submit" class="button secondary">Return to DRAFT</button>
                 </form>
 
             {% elif election['status'] == 'ACTIVE' %}
-                <p class="warning">Election is ACTIVE. Voter, candidate, and election configuration changes are locked.</p>
+                <div class="warning" style="width: 100%;">
+                    <strong>Election is ACTIVE:</strong> Voter roster, candidate list, and election parameters are locked against modification.
+                </div>
 
                 <form method="post" action="{{ url_for('election_close') }}" class="inline-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="danger">Close Election</button>
+                    <button type="submit" class="button danger">Close Election</button>
                 </form>
 
             {% elif election['status'] == 'CLOSED' %}
-                <p class="warning">Election is CLOSED.</p>
+                <div class="warning" style="width: 100%;">
+                    Election is CLOSED. Tally votes and generate results.
+                </div>
 
                 <a class="button" href="{{ url_for('results_bp.results_dashboard') }}">Go to Results</a>
 
@@ -94,18 +110,18 @@
                     onsubmit="return confirm('Start a NEW election? Previous votes will be archived into the audit log and removed from the votes table.');"
                 >
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="secondary">Start New Election</button>
+                    <button type="submit" class="button secondary">Start New Election</button>
                 </form>
 
             {% elif election['status'] == 'RESULT_GENERATED' %}
-                <p class="warning">
+                <div class="warning" style="width: 100%;">
                     Result generated.
                     {% if election['result_published_at'] %}
                         Published at {{ election['result_published_at'] }} UTC.
                     {% else %}
                         Not published yet.
                     {% endif %}
-                </p>
+                </div>
 
                 <a class="button" href="{{ url_for('results_bp.results_dashboard') }}">Go to Results</a>
 
@@ -116,10 +132,62 @@
                     onsubmit="return confirm('Start a NEW election? Previous votes will be archived into the audit log and removed from the votes table.');"
                 >
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="secondary">Start New Election</button>
+                    <button type="submit" class="button secondary">Start New Election</button>
                 </form>
             {% endif %}
         </div>
     {% endif %}
 </section>
+
+{% if data.anchor_checkpoint %}
+<section class="card" style="margin-top: 24px;">
+    <h3>External Cryptographic Anchor & Checkpoint QR (Polling Observer Verification)</h3>
+    <p style="color: #4b5563; font-size: 14px;">
+        To protect against malicious administrators tampering with historical data, the latest tail hash and its Ed25519 digital signature are checkpointed in this scannable QR code. Independent polling agents and judges can scan this QR code on their mobile devices to preserve cryptographic receipts at any moment.
+    </p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-top: 16px;">
+        <div style="text-align: center; background: #fff; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <img src="{{ data.anchor_qr }}" alt="External Ledger Anchor QR Code" style="display: block; width: 180px; height: 180px;">
+            <small style="display: block; margin-top: 6px; color: #64748b; font-weight: 600;">Scan with Phone Camera</small>
+        </div>
+
+        <div style="flex: 1; min-width: 280px;">
+            <table style="margin-top: 0;">
+                <tbody>
+                    <tr>
+                        <td style="width: 180px;"><strong>Checkpoint Tag</strong></td>
+                        <td><span class="badge badge-info">{{ data.anchor_checkpoint.checkpoint_id }}</span> (Total Votes: {{ data.anchor_checkpoint.total_votes }})</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Ledger Tail Hash</strong></td>
+                        <td><code style="word-break: break-all; font-size: 12px;">{{ data.anchor_checkpoint.tail_hash }}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Ed25519 Signature</strong></td>
+                        <td><code style="word-break: break-all; font-size: 12px;">{{ data.anchor_checkpoint.signature }}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Public Key Fingerprint</strong></td>
+                        <td><code style="word-break: break-all; font-size: 12px;">{{ data.ed25519_fingerprint }}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Checkpoint Timestamp</strong></td>
+                        <td>{{ data.anchor_checkpoint.timestamp }} UTC</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+                <a href="{{ url_for('ed25519_public_key') }}" class="button secondary" style="font-size: 13px;" download="ed25519_public.pem">
+                    Download Ed25519 Public Key (.pem)
+                </a>
+                <a href="{{ url_for('ledger_checkpoint') }}" class="button secondary" style="font-size: 13px;" target="_blank">
+                    View JSON Checkpoint API
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

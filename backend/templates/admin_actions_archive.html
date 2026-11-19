@@ -7,58 +7,58 @@
     <h2>Administrative Custody & Action Archives</h2>
 
     <!-- Archive Sub-navigation Tabs -->
-    <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
-        <a class="button secondary" href="{{ url_for('results_bp.archives_list') }}" style="padding: 6px 14px; border-radius: 4px;">
-            📜 Past Election Results
+    <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e5e7eb; padding-bottom: 10px;">
+        <a class="button secondary" href="{{ url_for('results_bp.archives_list') }}" style="padding: 6px 14px;">
+            Past Election Results
         </a>
-        <a class="button" href="{{ url_for('results_bp.archives_admin_actions') }}" style="background: #0284c7; color: white; padding: 6px 14px; border-radius: 4px; font-weight: 600;">
-            🛡️ Admin Custody & Audit Trail
+        <a class="button" href="{{ url_for('results_bp.archives_admin_actions') }}" style="padding: 6px 14px;">
+            Admin Custody & Audit Trail
         </a>
     </div>
 
-    <p>
+    <p style="color: #4b5563;">
         Cryptographically signed audit log tracking every modification performed by administrators (who added or deleted which voter, candidate, admin, or device).
     </p>
 
     <!-- Filter Bar & PDF Download -->
-    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 18px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+    <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 18px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-            <span style="font-weight: bold; font-size: 0.9rem; color: #475569;">Filter by:</span>
+            <span style="font-weight: 600; font-size: 13px; color: #374151;">Filter by:</span>
             
             <a href="{{ url_for('results_bp.archives_admin_actions', category='all') }}" 
                class="button {% if current_category != 'all' %}secondary{% endif %}" 
-               style="padding: 4px 10px; font-size: 12px; {% if current_category == 'all' %}background: #0284c7; color: white;{% endif %}">
+               style="padding: 4px 10px; font-size: 12px;">
                 All ({{ counts['all'] }})
             </a>
 
             <a href="{{ url_for('results_bp.archives_admin_actions', category='voters') }}" 
                class="button {% if current_category != 'voters' %}secondary{% endif %}" 
-               style="padding: 4px 10px; font-size: 12px; {% if current_category == 'voters' %}background: #7c3aed; color: white;{% endif %}">
+               style="padding: 4px 10px; font-size: 12px;">
                 Voters ({{ counts['voters'] }})
             </a>
 
             <a href="{{ url_for('results_bp.archives_admin_actions', category='candidates') }}" 
                class="button {% if current_category != 'candidates' %}secondary{% endif %}" 
-               style="padding: 4px 10px; font-size: 12px; {% if current_category == 'candidates' %}background: #0d9488; color: white;{% endif %}">
+               style="padding: 4px 10px; font-size: 12px;">
                 Candidates ({{ counts['candidates'] }})
             </a>
 
             <a href="{{ url_for('results_bp.archives_admin_actions', category='admins') }}" 
                class="button {% if current_category != 'admins' %}secondary{% endif %}" 
-               style="padding: 4px 10px; font-size: 12px; {% if current_category == 'admins' %}background: #2563eb; color: white;{% endif %}">
+               style="padding: 4px 10px; font-size: 12px;">
                 Admins ({{ counts['admins'] }})
             </a>
 
             <a href="{{ url_for('results_bp.archives_admin_actions', category='devices') }}" 
                class="button {% if current_category != 'devices' %}secondary{% endif %}" 
-               style="padding: 4px 10px; font-size: 12px; {% if current_category == 'devices' %}background: #475569; color: white;{% endif %}">
+               style="padding: 4px 10px; font-size: 12px;">
                 Devices ({{ counts['devices'] }})
             </a>
         </div>
 
         <div>
-            <a class="button" href="{{ url_for('results_bp.archives_admin_actions_pdf', category=current_category) }}" style="background: #10b981; font-weight: 600; padding: 6px 14px; font-size: 13px;">
-                📥 Download Custody PDF Report
+            <a class="button secondary" href="{{ url_for('results_bp.archives_admin_actions_pdf', category=current_category) }}" style="padding: 5px 14px; font-size: 13px;">
+                Download Custody PDF Report
             </a>
         </div>
     </div>
@@ -70,12 +70,12 @@
         <table>
             <thead>
                 <tr>
-                    <th style="width: 150px;">Timestamp (UTC)</th>
-                    <th style="width: 100px;">Admin (Actor)</th>
-                    <th style="width: 90px;">Category</th>
-                    <th style="width: 100px;">Action</th>
+                    <th style="width: 160px;">Timestamp (UTC)</th>
+                    <th style="width: 120px;">Admin (Actor)</th>
+                    <th style="width: 100px;">Category</th>
+                    <th style="width: 120px;">Action</th>
                     <th>Target Entity & Operation Details</th>
-                    <th style="width: 120px;">HMAC Seal</th>
+                    <th style="width: 130px;">HMAC Seal</th>
                 </tr>
             </thead>
             <tbody>
@@ -86,45 +86,23 @@
                         <strong>{{ r['actor_name'] }}</strong>
                     </td>
                     <td>
-                        {% if r['category'] == 'Voter' %}
-                            <span class="badge" style="background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe;">Voter</span>
-                        {% elif r['category'] == 'Candidate' %}
-                            <span class="badge" style="background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4;">Candidate</span>
-                        {% elif r['category'] == 'Admin' %}
-                            <span class="badge" style="background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe;">Admin</span>
-                        {% elif r['category'] == 'Device' %}
-                            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">Device</span>
-                        {% else %}
-                            <span class="badge">{{ r['category'] }}</span>
-                        {% endif %}
+                        <span class="badge">{{ r['category'] }}</span>
                     </td>
                     <td>
-                        {% if 'Add' in r['action_label'] or 'Import' in r['action_label'] or 'Created' in r['action'] %}
-                            <span class="badge" style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0;">
-                                + {{ r['action_label'] }}
-                            </span>
-                        {% elif 'Delete' in r['action_label'] or 'Clear' in r['action_label'] or 'DELETED' in r['action'] %}
-                            <span class="badge" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;">
-                                ✖ {{ r['action_label'] }}
-                            </span>
-                        {% else %}
-                            <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">
-                                ✎ {{ r['action_label'] }}
-                            </span>
-                        {% endif %}
+                        <span class="badge">{{ r['action_label'] }}</span>
                     </td>
                     <td>
-                        <span style="font-family: monospace; font-size: 0.9rem; color: #0f172a;">
+                        <span style="font-family: Consolas, Monaco, monospace; font-size: 13px; color: #111827;">
                             {{ r['details'] or '-' }}
                         </span>
                     </td>
                     <td>
                         {% if r['hash'] %}
-                            <code style="font-size: 0.75rem; background: #f1f5f9; padding: 2px 4px; border-radius: 3px; color: #475569;" title="{{ r['hash'] }}">
+                            <code style="font-size: 11px;" title="{{ r['hash'] }}">
                                 {{ r['hash'][:10] }}...
                             </code>
                         {% else %}
-                            <span style="color: #94a3b8; font-size: 0.8rem;">legacy</span>
+                            <span style="color: #9ca3af; font-size: 12px;">legacy</span>
                         {% endif %}
                     </td>
                 </tr>
@@ -133,8 +111,8 @@
         </table>
     {% endif %}
 
-    <div style="margin-top: 25px; padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; font-size: 0.85rem; color: #166534;">
-        <strong>🔒 Cryptographic Audit Integrity:</strong> All entries are linked in an HMAC-SHA256 hash chain and anchored in the system ledger. You can verify integrity anytime using <code>python backend/verify_ledger.py</code>.
+    <div style="margin-top: 25px; padding: 12px 16px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; font-size: 13px; color: #374151;">
+        <strong>Cryptographic Audit Integrity:</strong> All entries are linked in an HMAC-SHA256 hash chain and anchored in the system ledger. You can verify integrity anytime using <code>python backend/verify_ledger.py</code>.
     </div>
 </section>
 {% endblock %}

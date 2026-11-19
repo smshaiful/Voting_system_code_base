@@ -13,6 +13,7 @@ if venv_python.exists() and sys.prefix != str(venv_dir):
 
 from app import create_app
 import db
+import ledger
 from voting_api import flush_shuffle_pool
 
 
@@ -183,6 +184,19 @@ def main():
 
             if devices_active == 0:
                 print('WARNING: No active ESP32 device token found.')
+
+            print('\n=== Cryptographic Final Seal Check ===')
+            seal_report = ledger.verify_final_election_seal(database)
+            seal_status = seal_report.get('status')
+            if seal_status == 'VERIFIED':
+                print('OK: Final Election Seal is valid and tamper-free (Ed25519 digital signature verified).')
+            elif seal_status == 'MISSING':
+                if election['status'] in ('CLOSED', 'RESULT_GENERATED'):
+                    print('WARNING: Election is closed but no cryptographic Final Election Seal exists yet.')
+                else:
+                    print('INFO: Election is not closed yet (Final Seal is generated upon closure).')
+            else:
+                print(f"CRITICAL WARNING: Final Election Seal verification failed! [{seal_status}]: {seal_report.get('message')}")
 
         except sqlite3.OperationalError as exc:
             print(f'Database error: {exc}')

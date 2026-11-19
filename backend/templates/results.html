@@ -1,86 +1,110 @@
 {% extends 'base.html' %}
 
-{% block title %}Results - Smart E-Voting{% endblock %}
+{% block title %}Results Management - Smart E-Voting{% endblock %}
 
 {% block content %}
 <section class="card">
-    <h2>Result Management</h2>
+    <h2>Result Management & Official Tally</h2>
 
     <table>
-        <tr>
-            <th>Election Title</th>
-            <td>{{ election['title'] }}</td>
-        </tr>
-        <tr>
-            <th>Election Status</th>
-            <td><span class="badge">{{ election['status'] }}</span></td>
-        </tr>
-        <tr>
-            <th>Start At</th>
-            <td>{{ election['start_at'] or '-' }}</td>
-        </tr>
-        <tr>
-            <th>End At</th>
-            <td>{{ election['end_at'] or '-' }}</td>
-        </tr>
-        <tr>
-            <th>Publication Status</th>
-            <td>
-                {% if election['result_published_at'] %}
-                    Published at {{ election['result_published_at'] }} UTC
-                    {% if published_by %}
-                        by {{ published_by }}
+        <thead>
+            <tr>
+                <th style="width: 240px;">Parameter</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Election Title</td>
+                <td><strong>{{ election['title'] }}</strong></td>
+            </tr>
+            <tr>
+                <td>Election Status</td>
+                <td>
+                    <span class="badge {% if election['status'] == 'RESULT_GENERATED' %}badge-success{% elif election['status'] == 'CLOSED' %}badge-warning{% endif %}">
+                        {{ election['status'] }}
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td>Start Time (UTC)</td>
+                <td>{{ election['start_at'] or '-' }}</td>
+            </tr>
+            <tr>
+                <td>End Time (UTC)</td>
+                <td>{{ election['end_at'] or '-' }}</td>
+            </tr>
+            <tr>
+                <td>Publication Status</td>
+                <td>
+                    {% if election['result_published_at'] %}
+                        <span class="badge badge-success">Published</span> at {{ election['result_published_at'] }} UTC
+                        {% if published_by %}
+                            by <strong>{{ published_by }}</strong>
+                        {% endif %}
+                    {% else %}
+                        <span class="badge">Unpublished</span>
                     {% endif %}
-                {% else %}
-                    Unpublished
-                {% endif %}
-            </td>
-        </tr>
+                </td>
+            </tr>
+        </tbody>
     </table>
 
     {% if election['status'] == 'CLOSED' %}
-        <p>
-            Election is closed. Generate results to enable leaderboard and PDF download.
+        <p style="color: #4b5563;">
+            The election is officially closed. Please generate the final results to compute candidate rankings, winner determination, and PDF audit reports.
         </p>
 
         <form method="post" action="{{ url_for('results_bp.results_generate') }}" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit">Generate Results</button>
+            <button type="submit">Generate Final Results</button>
         </form>
     {% elif election['status'] == 'RESULT_GENERATED' %}
-        <h3>Leaderboard</h3>
+        <h3>Candidate Standings & Leaderboard</h3>
 
         <table>
-            <tr>
-                <th>Rank</th>
-                <th>Candidate</th>
-                <th>Symbol</th>
-                <th>Votes</th>
-            </tr>
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Rank</th>
+                    <th>Candidate</th>
+                    <th>Symbol</th>
+                    <th style="width: 140px;">Final Votes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for candidate in results['candidates'] %}
+                <tr style="{% if candidate['rank'] == 1 and not candidate['tie'] and results['total_votes'] > 0 %}background-color: #f0fdf4; font-weight: 600;{% endif %}">
+                    <td>
+                        #{{ candidate['rank'] }}
+                        {% if candidate['tie'] %}
+                            (Tie)
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ candidate['name'] }}</strong>
+                        {% if candidate['rank'] == 1 and not candidate['tie'] and results['total_votes'] > 0 %}
+                            <span class="badge badge-success" style="margin-left: 6px;">Winner</span>
+                        {% endif %}
+                    </td>
+                    <td><code>{{ candidate['symbol_code'] or '-' }}</code></td>
+                    <td>
+                        <span class="badge">
+                            {{ candidate['vote_count'] }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
 
-            {% for candidate in results['candidates'] %}
-            <tr>
-                <td>
-                    {{ candidate['rank'] }}
-                    {% if candidate['tie'] %}
-                        (Tie)
-                    {% endif %}
-                </td>
-                <td>{{ candidate['name'] }}</td>
-                <td>{{ candidate['symbol_code'] or '-' }}</td>
-                <td>{{ candidate['vote_count'] }}</td>
-            </tr>
-            {% endfor %}
-
-            <tr>
-                <th>Total Votes</th>
-                <td colspan="3"><strong>{{ results['total_votes'] }}</strong></td>
-            </tr>
+                <tr style="background: #f9fafb; font-weight: 600;">
+                    <td colspan="3" style="text-align: right;">Total Valid Votes Cast:</td>
+                    <td><strong>{{ results['total_votes'] }}</strong></td>
+                </tr>
+            </tbody>
         </table>
 
         <div class="section-actions">
             <a class="button" href="{{ url_for('results_bp.results_pdf') }}" target="_blank">
-                Download / Preview PDF
+                Download Official PDF Report
             </a>
 
             {% if not election['result_published_at'] %}
@@ -88,23 +112,60 @@
                     method="post"
                     action="{{ url_for('results_bp.results_publish') }}"
                     class="inline-form"
-                    onsubmit="return confirm('Publish this result?');"
+                    onsubmit="return confirm('Publish this result? This action records official administrator approval.');"
                 >
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit">Publish Result</button>
+                    <button type="submit">Approve & Publish Result</button>
                 </form>
             {% endif %}
 
             <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
         </div>
 
-        <p class="warning">
-            Publishing does not create a public portal. It only records that the admin approved publication.
-        </p>
+        <div class="warning" style="margin-top: 20px;">
+            <strong>Notice:</strong> Publishing certifies the result on the system ledger and records administrative approval.
+        </div>
+
+        {% if final_seal and final_seal_qr %}
+        <div style="margin-top: 28px; padding: 18px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc;">
+            <h4 style="margin-top: 0; color: #0f172a;">Cryptographic Final Election Seal & Tamper-Proof Audit QR</h4>
+            <p style="font-size: 13px; color: #475569;">
+                This election has been cryptographically sealed with the server's Ed25519 Private Key. Any post-election modification to database tallies or voter records can be immediately detected by running <code>verify_ledger.py</code> or <code>check_consistency.py</code>.
+            </p>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin-top: 14px;">
+                <div style="text-align: center; background: #fff; padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px;">
+                    <img src="{{ final_seal_qr }}" alt="Final Election Seal QR" style="display: block; width: 160px; height: 160px;">
+                    <small style="color: #64748b; font-weight: 600;">Final Result Seal QR</small>
+                </div>
+
+                <div style="flex: 1; min-width: 280px;">
+                    <table style="margin-top: 0; font-size: 13px;">
+                        <tr>
+                            <td style="width: 170px;"><strong>Sealed Total Votes</strong></td>
+                            <td><span class="badge badge-success">{{ final_seal.seal_data.total_votes }}</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Ledger Tail Hash</strong></td>
+                            <td><code style="word-break: break-all; font-size: 11px;">{{ final_seal.seal_data.final_ledger_tail_hash }}</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Ed25519 Signature</strong></td>
+                            <td><code style="word-break: break-all; font-size: 11px;">{{ final_seal.signature }}</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Public Key Fingerprint</strong></td>
+                            <td><code style="word-break: break-all; font-size: 11px;">{{ final_seal.public_key_fingerprint }}</code></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     {% else %}
-        <p class="warning">
-            Results are available only after the election is CLOSED.
-        </p>
+        <div class="warning">
+            Results can only be generated after the election is moved to CLOSED status.
+        </div>
     {% endif %}
 </section>
 {% endblock %}

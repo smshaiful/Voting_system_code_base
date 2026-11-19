@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import sys
+import uuid
 from pathlib import Path
 
 # Auto-delegate to .venv python if executed with system python
@@ -14,13 +15,15 @@ from werkzeug.security import generate_password_hash
 
 from app import create_app
 import db
+import crypto
 
 
 def migrate(database):
-    # Configure persistent SQLite properties for optimal concurrent access
+    # Configure persistent SQLite properties for power-failure safety and concurrent access
     database.execute('PRAGMA journal_mode = WAL;')
-    database.execute('PRAGMA synchronous = NORMAL;')
-    database.execute('PRAGMA busy_timeout = 30000;')
+    database.execute('PRAGMA synchronous = FULL;')
+    database.execute('PRAGMA foreign_keys = ON;')
+    database.execute('PRAGMA busy_timeout = 5000;')
 
     steps = [
         'ALTER TABLE voters ADD COLUMN ballot_confirmed_at TEXT',
@@ -29,6 +32,10 @@ def migrate(database):
         'ALTER TABLE candidates ADD COLUMN symbol_file TEXT',
         'ALTER TABLE audit_log ADD COLUMN prev_hash TEXT',
         'ALTER TABLE audit_log ADD COLUMN hash TEXT',
+        'ALTER TABLE audit_log ADD COLUMN signature TEXT',
+        'ALTER TABLE election ADD COLUMN final_seal_json TEXT',
+        'ALTER TABLE election ADD COLUMN final_seal_sig TEXT',
+        'ALTER TABLE devices ADD COLUMN token_enc TEXT',
     ]
 
     for sql in steps:
@@ -36,6 +43,42 @@ def migrate(database):
             database.execute(sql)
         except sqlite3.OperationalError:
             pass
+
+    # Replay protection table for nonces
+    database.execute(
+        '''
+        CREATE TABLE IF NOT EXISTS used_nonces (
+            nonce TEXT PRIMARY KEY,
+            created_at REAL NOT NULL
+        )
+        '''
+    )
+
+    # Migrate votes table to use UUIDv4 TEXT PRIMARY KEY if still INTEGER
+    try:
+        col_info = database.execute("PRAGMA table_info(votes)").fetchall()
+        id_col = next((c for c in col_info if c[1] == 'id'), None)
+        if id_col and 'INT' in str(id_col[2]).upper():
+            # Migrate to UUID TEXT PRIMARY KEY
+            existing_votes = database.execute("SELECT candidate_id, created_at FROM votes").fetchall()
+            database.execute("DROP TABLE votes")
+            database.execute(
+                '''
+                CREATE TABLE votes (
+                    id TEXT PRIMARY KEY,
+                    candidate_id INTEGER NOT NULL REFERENCES candidates(id),
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                '''
+            )
+            for v in existing_votes:
+                database.execute(
+                    "INSERT INTO votes (id, candidate_id, created_at) VALUES (?, ?, ?)",
+                    (str(uuid.uuid4()), v[0], v[1])
+                )
+            database.execute("CREATE INDEX IF NOT EXISTS idx_votes_candidate ON votes(candidate_id)")
+    except Exception as e:
+        print(f"Votes migration note: {e}")
 
     database.execute(
         '''
@@ -131,6 +174,11 @@ def main():
 
         database.commit()
         print('Database initialized at:', app.config['DATABASE'])
+        
+        # Initialize and verify Ed25519 asymmetric keys
+        crypto.get_ed25519_private_key()
+        fp = crypto.get_ed25519_public_key_fingerprint()
+        print('Ed25519 Public Key Fingerprint:', fp)
 
 
 if __name__ == '__main__':

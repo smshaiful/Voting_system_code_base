@@ -4,9 +4,9 @@
 
 {% block content %}
 <section class="card narrow">
-    <h2>Election Auto Close</h2>
+    <h2>Election Auto Close Schedule</h2>
 
-    <p>
+    <p style="color: #4b5563;">
         Election state: <span class="badge">{{ election['status'] }}</span>
     </p>
 
@@ -23,19 +23,23 @@
                 <input type="datetime-local" name="end_at" value="{{ end_at_input }}">
             </label>
 
-            <button type="submit">Save Auto Close Time</button>
-            <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+            <div style="margin-top: 20px; display: flex; gap: 10px;">
+                <button type="submit">Save Auto Close Time</button>
+                <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+            </div>
         </form>
 
-        <p>
-            Leave the field empty and save to clear the auto close time.
+        <p style="font-size: 13px; color: #6b7280; margin-top: 15px;">
+            Leave the field empty and click save to clear the automatic closing schedule.
         </p>
     {% else %}
-        <p class="warning">
-            Auto close time can be edited only in DRAFT state.
-        </p>
+        <div class="warning">
+            Automatic closing schedule can only be modified while the election is in DRAFT state.
+        </div>
 
-        <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        <div style="margin-top: 20px;">
+            <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        </div>
     {% endif %}
 </section>
 {% endblock %}
