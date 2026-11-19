@@ -4,7 +4,7 @@ An end-to-end, cryptographically verified, and hardware-integrated Electronic Vo
 
 ---
 
-## 📁 Ideal Project Directory Structure
+## 📁 Project Directory Structure
 
 ```text
 smart-evoting/
@@ -47,7 +47,7 @@ smart-evoting/
 
 ---
 
-## 🚀 Quick Start Guide
+##  Quick Start Guide
 
 ### 1. Environment Setup
 
@@ -78,7 +78,7 @@ python backend/app.py
 
 ---
 
-## 🛠️ Verification & Management CLI Tools
+## Verification & Management CLI Tools
 
 All CLI tools can be run directly from the project root:
 
