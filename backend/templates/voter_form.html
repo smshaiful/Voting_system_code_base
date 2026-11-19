@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}Voter Form - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+    <h2>
+        {% if voter %}
+            Edit Voter
+        {% else %}
+            Add Voter
+        {% endif %}
+    </h2>
+
+    <form method="post" action="{{ form_action }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <label>
+            Voter Name
+            <input type="text" name="name" value="{{ voter['name'] if voter else '' }}" required minlength="2" maxlength="120">
+        </label>
+
+        <label>
+            Roll Number (optional)
+            <input type="text" name="roll_no" value="{{ voter['roll_no'] if voter else '' }}" maxlength="50">
+        </label>
+
+        <label>
+            Voter Photo (PNG/JPG, max 2 MB)
+            <input type="file" name="photo" accept="image/png,image/jpeg">
+        </label>
+
+        {% if voter and voter['photo_file'] %}
+            <p>
+                Current photo:<br>
+                <img src="{{ url_for('images_bp.voter_photo', voter_id=voter['id']) }}" width="90" alt="Voter photo">
+            </p>
+        {% endif %}
+
+        <button type="submit">Save Voter</button>
+        <a class="button secondary" href="{{ url_for('voters_list') }}">Cancel</a>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block title %}Fingerprint Enrollment - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h2>Fingerprint Enrollment</h2>
+
+    <table>
+        <tr>
+            <th>Voter</th>
+            <td>{{ voter['name'] }}</td>
+        </tr>
+        <tr>
+            <th>Roll</th>
+            <td>{{ voter['roll_no'] or '-' }}</td>
+        </tr>
+        <tr>
+            <th>Current Fingerprint ID</th>
+            <td>{{ voter['fingerprint_id'] or 'Not enrolled' }}</td>
+        </tr>
+        <tr>
+            <th>Election State</th>
+            <td><span class="badge">{{ election['status'] }}</span></td>
+        </tr>
+    </table>
+
+    {% if not can_edit %}
+        <p class="warning">
+            Fingerprint enrollment is locked because the election is not in DRAFT state.
+        </p>
+        <a class="button secondary" href="{{ url_for('voters_list') }}">Back to Voters</a>
+    {% elif enrollment and enrollment['status'] == 'PENDING' %}
+        <p>
+            A pending enrollment request exists.
+            It will expire at <strong>{{ enrollment['expires_at'] }} UTC</strong>.
+        </p>
+
+        <p><strong>Enrollment token for ESP32 / curl testing:</strong></p>
+        <p><code class="token">{{ enrollment_token }}</code></p>
+
+        <div class="section-actions">
+            <a class="button secondary" href="{{ url_for('voter_enrollment', voter_id=voter['id']) }}">Refresh Status</a>
+
+            <form
+                method="post"
+                action="{{ url_for('enrollment_cancel', enrollment_id=enrollment['id']) }}"
+                class="inline-form"
+            >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="danger">Cancel Enrollment</button>
+            </form>
+
+            <a class="button secondary" href="{{ url_for('voters_list') }}">Back to Voters</a>
+        </div>
+
+        <details>
+            <summary>API testing hints</summary>
+            <pre>
+GET /api/enrollment/active
+Header: X-Device-Token: YOUR_DEVICE_TOKEN
+
+POST /api/enrollment/complete
+Headers:
+  X-Device-Token: YOUR_DEVICE_TOKEN
+  Content-Type: application/json
+
+Body:
+{
+  "enrollment_token": "TOKEN_SHOWN_ABOVE",
+  "fingerprint_id": 101
+}
+            </pre>
+        </details>
+    {% else %}
+        {% if enrollment %}
+            <p>
+                Last enrollment status:
+                <span class="badge">{{ enrollment['status'] }}</span>
+            </p>
+        {% else %}
+            <p>No enrollment request yet.</p>
+        {% endif %}
+
+        <div class="section-actions">
+            <form
+                method="post"
+                action="{{ url_for('voter_enrollment_start', voter_id=voter['id']) }}"
+                class="inline-form"
+            >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit">Start Fingerprint Enrollment</button>
+            </form>
+
+            <a class="button secondary" href="{{ url_for('voters_list') }}">Back to Voters</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

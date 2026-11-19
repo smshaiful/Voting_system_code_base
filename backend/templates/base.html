@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="bn">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Smart E-Voting{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header class="topbar">
+    <h1><a href="{{ url_for('index') }}">ESP32 Smart E-Voting</a></h1>
+    <nav>
+        {% if current_admin %}
+            <a href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('election_config') }}">Election</a>
+            <a href="{{ url_for('voters_list') }}">Voters</a>
+            <a href="{{ url_for('candidates_list') }}">Candidates</a>
+            <a href="{{ url_for('devices_list') }}">Devices</a>
+            <a href="{{ url_for('admins_list') }}">Admins</a>
+            <a href="/admin/results">Results</a>
+            <a href="{{ url_for('results_bp.archives_list') }}">Archives</a>
+
+
+            <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit">Logout ({{ current_admin['username'] }})</button>
+            </form>
+        {% else %}
+            <a href="{{ url_for('login') }}">Login</a>
+        {% endif %}
+    </nav>
+</header>
+
+<main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flashes">
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+</body>
+</html>

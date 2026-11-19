@@ -1,0 +1,33 @@
+# Environments & Virtual Environments
+.venv/
+env.sh
+.env
+*.env
+
+# Python Bytecode & Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Databases & Runtime Instances
+*.db
+*.db-wal
+*.db-shm
+instance/
+backend/instance/
+
+# Cryptographic Keys & Local SSL Certificates
+*.pem
+*.key
+*.sig
+ledger_anchor.*
+backend/instance/ledger_anchor.*
+
+# User Media Uploads
+uploads/
+backend/uploads/
+
+# IDE & Editor Specific
+.vscode/
+.idea/
+*.swp

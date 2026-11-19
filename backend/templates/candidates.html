@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}Candidates - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h2>Candidates</h2>
+
+    <p>
+        Election state: <span class="badge">{{ election['status'] }}</span>
+        {% if not can_edit %}
+            — candidate modification is locked.
+        {% endif %}
+    </p>
+
+    {% if can_edit %}
+        <p>
+            <a class="button" href="{{ url_for('candidate_new') }}">Add Candidate</a>
+        </p>
+    {% endif %}
+
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Symbol</th>
+            <th>Name</th>
+            <th>Symbol Code</th>
+            <th>Active</th>
+            <th>Actions</th>
+        </tr>
+
+        {% for candidate in candidates %}
+        <tr>
+            <td>{{ candidate['id'] }}</td>
+            <td>
+                {% if candidate['symbol_file'] %}
+                    <img src="{{ url_for('images_bp.candidate_symbol', candidate_id=candidate['id']) }}" width="36" alt="symbol">
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>{{ candidate['name'] }}</td>
+            <td>{{ candidate['symbol_code'] or '-' }}</td>
+            <td>{{ 'Yes' if candidate['is_active'] else 'No' }}</td>
+            <td class="actions">
+                {% if can_edit %}
+                    <a href="{{ url_for('candidate_edit', candidate_id=candidate['id']) }}">Edit</a>
+
+                    <form
+                        method="post"
+                        action="{{ url_for('candidate_delete', candidate_id=candidate['id']) }}"
+                        class="inline-form"
+                        onsubmit="return promptAdminPassword(this, 'Delete candidate \'{{ candidate['name'] }}\'?');"
+                    >
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="current_admin_password" value="">
+                        <button type="submit" class="danger-link">Delete</button>
+                    </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="6">No candidates found.</td>
+        </tr>
+        {% endfor %}
+    </table>
+</section>
+
+<script>
+function promptAdminPassword(form, message) {
+    const pass = prompt(message + "\n\nSecurity verification: Please enter your current administrator password to confirm:");
+    if (!pass) return false;
+    form.elements['current_admin_password'].value = pass;
+    return true;
+}
+</script>
+{% endblock %}

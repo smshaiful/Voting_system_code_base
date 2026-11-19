@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="card">
+    <h2>System Status</h2>
+
+    {% if data.db_ready %}
+        <p><strong>Database:</strong> Ready</p>
+
+        {% if data.election %}
+            <p><strong>Election:</strong> {{ data.election['title'] }}</p>
+            <p><strong>State:</strong> {{ data.election['status'] }}</p>
+            <p><strong>Voting timer:</strong> {{ data.election['voting_duration_sec'] }} seconds</p>
+            <p><strong>Cancellation window:</strong> {{ data.election['cancel_window_sec'] }} seconds</p>
+            <p><strong>Active candidates:</strong> {{ data.candidate_count }}</p>
+            <p><strong>Voters:</strong> {{ data.voter_count }}</p>
+            <p><strong>Enrolled voters:</strong> {{ data.enrolled_voter_count }}</p>
+        {% else %}
+            <p class="error">Election row not found.</p>
+        {% endif %}
+    {% else %}
+        <p class="error">Database not ready: {{ data.error }}</p>
+        <p>Run <code>python init_db.py</code> first.</p>
+    {% endif %}
+</section>
+{% endblock %}

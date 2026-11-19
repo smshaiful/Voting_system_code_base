@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block title %}Login - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+    <h2>Admin Login</h2>
+
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <label>
+            Username
+            <input type="text" name="username" required autofocus>
+        </label>
+
+        <label>
+            Password
+            <input type="password" name="password" required>
+        </label>
+
+        <button type="submit">Login</button>
+    </form>
+</section>
+{% endblock %}

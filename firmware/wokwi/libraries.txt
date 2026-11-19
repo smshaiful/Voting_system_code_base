@@ -1,0 +1,6 @@
+# Wokwi Libraries for Smart EVM
+ArduinoJson
+Adafruit Fingerprint Sensor Library
+Adafruit GFX Library
+Adafruit ILI9341
+XPT2046_Touchscreen

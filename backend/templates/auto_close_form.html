@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block title %}Auto Close - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+    <h2>Election Auto Close</h2>
+
+    <p>
+        Election state: <span class="badge">{{ election['status'] }}</span>
+    </p>
+
+    <p>
+        Current server time: <strong>{{ now_utc }} UTC</strong>
+    </p>
+
+    {% if election['status'] == 'DRAFT' %}
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <label>
+                Auto close at (UTC)
+                <input type="datetime-local" name="end_at" value="{{ end_at_input }}">
+            </label>
+
+            <button type="submit">Save Auto Close Time</button>
+            <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        </form>
+
+        <p>
+            Leave the field empty and save to clear the auto close time.
+        </p>
+    {% else %}
+        <p class="warning">
+            Auto close time can be edited only in DRAFT state.
+        </p>
+
+        <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+    {% endif %}
+</section>
+{% endblock %}

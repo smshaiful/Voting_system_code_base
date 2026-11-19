@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+
+{% block title %}Voters - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h2>Voters Management</h2>
+
+    <p>
+        Election state: <span class="badge">{{ election['status'] }}</span>
+        {% if not can_edit %}
+            — voter modification is locked.
+        {% endif %}
+    </p>
+
+    <!-- Top Summary & Global Roll Actions -->
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px 18px; border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <span style="font-size: 1.1rem; font-weight: bold; color: #0f172a;">Active Election Roster:</span>
+            <span class="badge" style="background: #0284c7; color: white; font-size: 0.95rem; padding: 4px 10px; margin-left: 8px;">
+                {{ eligible_count }} Eligible Voters
+            </span> 
+            <span style="color: #64748b; font-size: 0.9rem; margin-left: 6px;">(out of {{ voters|length }} master registered)</span>
+        </div>
+
+        {% if can_edit %}
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <a class="button" href="{{ url_for('voter_new') }}" style="background: #10b981; font-weight: 600;">+ New Master Voter</a>
+            
+            <form method="post" action="{{ url_for('election_voters_import_all') }}" style="display: inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="button" style="background: #0284c7;" onclick="return confirm('Assign all master registered voters to this election?');">
+                    📥 Import All into Election
+                </button>
+            </form>
+
+            {% if eligible_count > 0 %}
+            <form method="post" action="{{ url_for('election_voters_clear_all') }}" style="display: inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="button secondary" style="color: #dc2626; border-color: #fca5a5;" onclick="return confirm('Clear all voters from this election roll? (Master voters will not be deleted)');">
+                    ❌ Clear Election Roster
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Search Form -->
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
+        <form method="get" class="search-form" style="margin: 0;">
+            <input type="text" name="q" value="{{ search }}" placeholder="Search by name or roll number...">
+            <button type="submit">Search</button>
+            {% if search %}
+                <a class="button secondary" href="{{ url_for('voters_list') }}">Clear</a>
+            {% endif %}
+        </form>
+
+        <!-- Bulk Selection Actions Form -->
+        {% if can_edit %}
+        <div style="display: flex; gap: 8px; align-items: center;">
+            <span style="font-size: 0.85rem; color: #64748b; font-weight: bold;">Selected:</span>
+            <button type="submit" form="bulkVoterForm" name="bulk_action" value="assign" class="button" style="padding: 5px 12px; font-size: 12px; background: #0284c7;">
+                ➕ Add Selected
+            </button>
+            <button type="submit" form="bulkVoterForm" name="bulk_action" value="remove" class="button secondary" style="padding: 5px 12px; font-size: 12px;">
+                ➖ Remove Selected
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Main Voters Table -->
+    <form id="bulkVoterForm" method="post" action="{{ url_for('election_voters_bulk_assign') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <table>
+            <thead>
+                <tr>
+                    {% if can_edit %}
+                    <th style="width: 35px; text-align: center;">
+                        <input type="checkbox" id="selectAllCheckbox" title="Select All">
+                    </th>
+                    {% endif %}
+                    <th style="width: 45px;">ID</th>
+                    <th style="width: 50px;">Photo</th>
+                    <th>Name</th>
+                    <th>Roll Number</th>
+                    <th>Fingerprint</th>
+                    <th>Election Eligibility</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for voter in voters %}
+                <tr style="{% if not voter['is_eligible_for_election'] %}background-color: #fafafa; opacity: 0.85;{% else %}background-color: #ffffff;{% endif %}">
+                    {% if can_edit %}
+                    <td style="text-align: center;">
+                        <input type="checkbox" name="voter_ids" value="{{ voter['id'] }}" class="voter-checkbox">
+                    </td>
+                    {% endif %}
+                    <td>{{ voter['id'] }}</td>
+                    <td>
+                        {% if voter['photo_file'] %}
+                            <img src="{{ url_for('images_bp.voter_photo', voter_id=voter['id']) }}" width="36" height="36" alt="photo" style="border-radius: 4px; object-fit: cover;">
+                        {% else %}
+                            <span style="color: #cbd5e1;">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ voter['name'] }}</strong>
+                    </td>
+                    <td><code>{{ voter['roll_no'] or '-' }}</code></td>
+                    <td>
+                        {% if voter['fingerprint_id'] %}
+                            <span style="color: #16a34a; font-weight: 600;">✓ Enrolled (#{{ voter['fingerprint_id'] }})</span>
+                        {% else %}
+                            <span style="color: #94a3b8; font-style: italic;">Not enrolled</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if voter['is_eligible_for_election'] %}
+                            {% if voter['election_vote_state'] == 'VOTED' %}
+                                <span class="badge" style="background: #16a34a; color: white;">VOTED</span>
+                            {% elif voter['election_vote_state'] == 'BALLOT_OPEN' %}
+                                <span class="badge" style="background: #eab308; color: black;">BALLOT OPEN</span>
+                            {% else %}
+                                <span class="badge" style="background: #0284c7; color: white;">✓ ELIGIBLE</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="badge" style="background: #e2e8f0; color: #64748b;">NOT IN ELECTION</span>
+                        {% endif %}
+                    </td>
+                    <td class="actions" style="text-align: right;">
+                        <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
+                            <!-- Individual Add/Remove Toggle -->
+                            {% if can_edit %}
+                                <button 
+                                    type="submit" 
+                                    form="toggleForm_{{ voter['id'] }}" 
+                                    style="padding: 4px 10px; font-size: 11px; border-radius: 4px; border: none; cursor: pointer; font-weight: 600; {% if voter['is_eligible_for_election'] %}background: #e2e8f0; color: #475569;{% else %}background: #0284c7; color: white;{% endif %}"
+                                >
+                                    {{ '✖ Remove' if voter['is_eligible_for_election'] else '➕ Add to Election' }}
+                                </button>
+                            {% endif %}
+
+                            <a class="button secondary" href="{{ url_for('voter_enrollment', voter_id=voter['id']) }}" style="padding: 3px 8px; font-size: 11px;">Enroll</a>
+
+                            {% if can_edit and voter['vote_state'] == 'NOT_VOTED' %}
+                                <a class="button secondary" href="{{ url_for('voter_edit', voter_id=voter['id']) }}" style="padding: 3px 8px; font-size: 11px;">Edit</a>
+
+                                <button 
+                                    type="submit" 
+                                    form="deleteForm_{{ voter['id'] }}" 
+                                    class="danger-link" 
+                                    style="padding: 3px 8px; font-size: 11px; border: none; background: none; cursor: pointer; color: #dc2626;"
+                                >
+                                    Delete
+                                </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="{% if can_edit %}8{% else %}7{% endif %}" style="text-align: center; color: #64748b; padding: 2rem;">
+                        No voters found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </form>
+
+    <!-- Hidden Individual Action Forms (outside table to avoid form nesting) -->
+    {% if can_edit %}
+        {% for voter in voters %}
+            <form id="toggleForm_{{ voter['id'] }}" method="post" action="{{ url_for('election_voters_toggle', voter_id=voter['id']) }}" style="display: none;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            </form>
+            {% if voter['vote_state'] == 'NOT_VOTED' %}
+                <form id="deleteForm_{{ voter['id'] }}" method="post" action="{{ url_for('voter_delete', voter_id=voter['id']) }}" style="display: none;" onsubmit="return confirm('Delete this voter from master database?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                </form>
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAll = document.getElementById('selectAllCheckbox');
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            const checkboxes = document.querySelectorAll('.voter-checkbox');
+            checkboxes.forEach(cb => cb.checked = selectAll.checked);
+        });
+    }
+});
+</script>
+{% endblock %}

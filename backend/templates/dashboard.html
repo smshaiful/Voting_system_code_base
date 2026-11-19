@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h2>Admin Dashboard</h2>
+
+    {% if not data.db_ready %}
+        <p class="error">Database not ready: {{ data.error }}</p>
+    {% elif not election %}
+        <p class="error">Election row not found.</p>
+    {% else %}
+        <table>
+            <tr>
+                <th>Election Title</th>
+                <td>{{ election['title'] }}</td>
+            </tr>
+            <tr>
+                <th>Election State</th>
+                <td><span class="badge">{{ election['status'] }}</span></td>
+            </tr>
+            <tr>
+                <th>Start At</th>
+                <td>{{ election['start_at'] or '-' }}</td>
+            </tr>
+            <tr>
+                <th>End At</th>
+                <td>{{ election['end_at'] or '-' }}</td>
+            </tr>
+            <tr>
+                <th>Voters</th>
+                <td>{{ data.voter_count }}</td>
+            </tr>
+            <tr>
+                <th>Enrolled Voters</th>
+                <td>{{ data.enrolled_voter_count }}</td>
+            </tr>
+            <tr>
+                <th>Active Candidates</th>
+                <td>{{ data.candidate_count }}</td>
+            </tr>
+            <tr>
+                <th>Final Votes</th>
+                <td>{{ data.final_vote_count }}</td>
+            </tr>
+            <tr>
+                <th>Pending Enrollments</th>
+                <td>{{ data.pending_enrollment_count }}</td>
+            </tr>
+            <tr>
+                <th>Active Devices</th>
+                <td>{{ data.device_count }}</td>
+            </tr>
+        </table>
+
+        <div class="section-actions">
+            {% if election['status'] == 'DRAFT' %}
+                <a class="button" href="{{ url_for('election_config') }}">Edit Election</a>
+
+                <form method="post" action="{{ url_for('election_mark_ready') }}" class="inline-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit">Mark READY</button>
+                </form>
+
+            {% elif election['status'] == 'READY' %}
+                <form method="post" action="{{ url_for('election_start') }}" class="inline-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit">Start Election</button>
+                </form>
+
+                <form method="post" action="{{ url_for('election_return_draft') }}" class="inline-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="secondary">Return to DRAFT</button>
+                </form>
+
+            {% elif election['status'] == 'ACTIVE' %}
+                <p class="warning">Election is ACTIVE. Voter, candidate, and election configuration changes are locked.</p>
+
+                <form method="post" action="{{ url_for('election_close') }}" class="inline-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="danger">Close Election</button>
+                </form>
+
+            {% elif election['status'] == 'CLOSED' %}
+                <p class="warning">Election is CLOSED.</p>
+
+                <a class="button" href="{{ url_for('results_bp.results_dashboard') }}">Go to Results</a>
+
+                <form
+                    method="post"
+                    action="{{ url_for('results_bp.election_new') }}"
+                    class="inline-form"
+                    onsubmit="return confirm('Start a NEW election? Previous votes will be archived into the audit log and removed from the votes table.');"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="secondary">Start New Election</button>
+                </form>
+
+            {% elif election['status'] == 'RESULT_GENERATED' %}
+                <p class="warning">
+                    Result generated.
+                    {% if election['result_published_at'] %}
+                        Published at {{ election['result_published_at'] }} UTC.
+                    {% else %}
+                        Not published yet.
+                    {% endif %}
+                </p>
+
+                <a class="button" href="{{ url_for('results_bp.results_dashboard') }}">Go to Results</a>
+
+                <form
+                    method="post"
+                    action="{{ url_for('results_bp.election_new') }}"
+                    class="inline-form"
+                    onsubmit="return confirm('Start a NEW election? Previous votes will be archived into the audit log and removed from the votes table.');"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="secondary">Start New Election</button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

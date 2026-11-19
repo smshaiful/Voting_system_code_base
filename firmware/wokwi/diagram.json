@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "author": "Smart E-Voting Team",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_c1",
+      "top": -90,
+      "left": 180,
+      "attrs": { "color": "green", "label": "Candidate 1 (GPIO 12)" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_c2",
+      "top": -30,
+      "left": 180,
+      "attrs": { "color": "blue", "label": "Candidate 2 (GPIO 14)" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_c3",
+      "top": 30,
+      "left": 180,
+      "attrs": { "color": "yellow", "label": "Candidate 3 (GPIO 27)" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_cancel",
+      "top": 100,
+      "left": 180,
+      "attrs": { "color": "red", "label": "Cancel Vote (GPIO 25)" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_confirm",
+      "top": 160,
+      "left": 180,
+      "attrs": { "color": "white", "label": "Confirm (GPIO 26)" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 230,
+      "left": 180,
+      "attrs": { "hasLocalSound": "true", "label": "Buzzer (GPIO 33)" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_status",
+      "top": -140,
+      "left": 180,
+      "attrs": { "color": "cyan", "label": "Status LED (GPIO 2)" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "btn_c1:2.l", "esp:GND.1", "black", [ "h0" ] ],
+    [ "btn_c1:1.l", "esp:12", "green", [ "h0" ] ],
+
+    [ "btn_c2:2.l", "esp:GND.1", "black", [ "h0" ] ],
+    [ "btn_c2:1.l", "esp:14", "blue", [ "h0" ] ],
+
+    [ "btn_c3:2.l", "esp:GND.1", "black", [ "h0" ] ],
+    [ "btn_c3:1.l", "esp:27", "gold", [ "h0" ] ],
+
+    [ "btn_cancel:2.l", "esp:GND.1", "black", [ "h0" ] ],
+    [ "btn_cancel:1.l", "esp:25", "red", [ "h0" ] ],
+
+    [ "btn_confirm:2.l", "esp:GND.1", "black", [ "h0" ] ],
+    [ "btn_confirm:1.l", "esp:26", "gray", [ "h0" ] ],
+
+    [ "buzzer:2", "esp:GND.1", "black", [ "h0" ] ],
+    [ "buzzer:1", "esp:33", "orange", [ "h0" ] ],
+
+    [ "led_status:C", "esp:GND.1", "black", [ "h0" ] ],
+    [ "led_status:A", "esp:2", "cyan", [ "h0" ] ]
+  ],
+  "dependencies": {}
+}

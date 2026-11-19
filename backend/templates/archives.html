@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Election Archives - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h2>Past Election Archives</h2>
+
+    <!-- Archive Sub-navigation Tabs -->
+    <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
+        <a class="button" href="{{ url_for('results_bp.archives_list') }}" style="background: #0284c7; color: white; padding: 6px 14px; border-radius: 4px; font-weight: 600;">
+            📜 Past Election Results
+        </a>
+        <a class="button secondary" href="{{ url_for('results_bp.archives_admin_actions') }}" style="padding: 6px 14px; border-radius: 4px;">
+            🛡️ Admin Custody & Audit Trail
+        </a>
+    </div>
+
+    <p>
+        Historical record of completed and archived elections. Past votes and results are securely preserved for recount and auditing.
+    </p>
+
+    {% if not archives %}
+        <p class="warning">No past elections have been archived yet.</p>
+    {% else %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Archive ID</th>
+                    <th>Election Title</th>
+                    <th>Started</th>
+                    <th>Ended</th>
+                    <th>Total Votes</th>
+                    <th>Results Summary</th>
+                    <th>Archived By</th>
+                    <th>Archived At</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in archives %}
+                <tr>
+                    <td>#{{ item['id'] }}</td>
+                    <td><strong>{{ item['election_title'] }}</strong></td>
+                    <td>{{ item['start_at'] or '-' }}</td>
+                    <td>{{ item['end_at'] or '-' }}</td>
+                    <td><span class="badge" style="background: #0284c7; color: white;">{{ item['total_votes'] }} votes</span></td>
+                    <td><code>{{ item['result_summary'] }}</code></td>
+                    <td>{{ item['archived_by'] or 'admin' }}</td>
+                    <td>{{ item['created_at'] }}</td>
+                    <td style="text-align: right;">
+                        <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                            <a class="button" href="{{ url_for('results_bp.archive_detail', archive_id=item['id']) }}" style="padding: 4px 10px; font-size: 12px; background: #0284c7;">
+                                👁️ View Result
+                            </a>
+                            <a class="button secondary" href="{{ url_for('results_bp.archive_pdf', archive_id=item['id']) }}" style="padding: 4px 10px; font-size: 12px;">
+                                📥 PDF
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    <div class="section-actions" style="margin-top: 20px;">
+        <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}Candidate Form - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+    <h2>
+        {% if candidate %}
+            Edit Candidate
+        {% else %}
+            Add Candidate
+        {% endif %}
+    </h2>
+
+    <form method="post" action="{{ form_action }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <label>
+            Candidate Name
+            <input type="text" name="name" value="{{ candidate['name'] if candidate else '' }}" required minlength="2" maxlength="120">
+        </label>
+
+        <label>
+            Symbol Code (optional text)
+            <input type="text" name="symbol_code" value="{{ candidate['symbol_code'] if candidate else '' }}" maxlength="30">
+        </label>
+
+        <label>
+            Symbol Image / Mark (PNG/JPG, max 2 MB)
+            <input type="file" name="symbol_image" accept="image/png,image/jpeg">
+        </label>
+
+        {% if candidate and candidate['symbol_file'] %}
+            <p>
+                Current symbol:<br>
+                <img src="{{ url_for('images_bp.candidate_symbol', candidate_id=candidate['id']) }}" width="70" alt="Candidate symbol">
+            </p>
+        {% endif %}
+
+        <label class="checkbox-label">
+            <input
+                type="checkbox"
+                name="is_active"
+                value="1"
+                {% if candidate and candidate['is_active'] %}checked{% elif not candidate %}checked{% endif %}
+            >
+            Active Candidate
+        </label>
+
+        {% if not candidate %}
+        <label style="border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 14px;">
+            <span style="color: #b91c1c; font-weight: bold;">🔒 Admin Password Verification</span>
+            <input type="password" name="current_admin_password" placeholder="Enter your current admin password to confirm" required>
+        </label>
+        {% endif %}
+
+        <button type="submit" style="margin-top: 15px;">Save Candidate</button>
+        <a class="button secondary" href="{{ url_for('candidates_list') }}">Cancel</a>
+    </form>
+</section>
+{% endblock %}

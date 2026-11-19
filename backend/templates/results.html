@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Results - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h2>Result Management</h2>
+
+    <table>
+        <tr>
+            <th>Election Title</th>
+            <td>{{ election['title'] }}</td>
+        </tr>
+        <tr>
+            <th>Election Status</th>
+            <td><span class="badge">{{ election['status'] }}</span></td>
+        </tr>
+        <tr>
+            <th>Start At</th>
+            <td>{{ election['start_at'] or '-' }}</td>
+        </tr>
+        <tr>
+            <th>End At</th>
+            <td>{{ election['end_at'] or '-' }}</td>
+        </tr>
+        <tr>
+            <th>Publication Status</th>
+            <td>
+                {% if election['result_published_at'] %}
+                    Published at {{ election['result_published_at'] }} UTC
+                    {% if published_by %}
+                        by {{ published_by }}
+                    {% endif %}
+                {% else %}
+                    Unpublished
+                {% endif %}
+            </td>
+        </tr>
+    </table>
+
+    {% if election['status'] == 'CLOSED' %}
+        <p>
+            Election is closed. Generate results to enable leaderboard and PDF download.
+        </p>
+
+        <form method="post" action="{{ url_for('results_bp.results_generate') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit">Generate Results</button>
+        </form>
+    {% elif election['status'] == 'RESULT_GENERATED' %}
+        <h3>Leaderboard</h3>
+
+        <table>
+            <tr>
+                <th>Rank</th>
+                <th>Candidate</th>
+                <th>Symbol</th>
+                <th>Votes</th>
+            </tr>
+
+            {% for candidate in results['candidates'] %}
+            <tr>
+                <td>
+                    {{ candidate['rank'] }}
+                    {% if candidate['tie'] %}
+                        (Tie)
+                    {% endif %}
+                </td>
+                <td>{{ candidate['name'] }}</td>
+                <td>{{ candidate['symbol_code'] or '-' }}</td>
+                <td>{{ candidate['vote_count'] }}</td>
+            </tr>
+            {% endfor %}
+
+            <tr>
+                <th>Total Votes</th>
+                <td colspan="3"><strong>{{ results['total_votes'] }}</strong></td>
+            </tr>
+        </table>
+
+        <div class="section-actions">
+            <a class="button" href="{{ url_for('results_bp.results_pdf') }}" target="_blank">
+                Download / Preview PDF
+            </a>
+
+            {% if not election['result_published_at'] %}
+                <form
+                    method="post"
+                    action="{{ url_for('results_bp.results_publish') }}"
+                    class="inline-form"
+                    onsubmit="return confirm('Publish this result?');"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit">Publish Result</button>
+                </form>
+            {% endif %}
+
+            <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        </div>
+
+        <p class="warning">
+            Publishing does not create a public portal. It only records that the admin approved publication.
+        </p>
+    {% else %}
+        <p class="warning">
+            Results are available only after the election is CLOSED.
+        </p>
+    {% endif %}
+</section>
+{% endblock %}

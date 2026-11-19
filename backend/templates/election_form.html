@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Election Configuration - Smart E-Voting{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h2>Election Configuration</h2>
+
+    {% if not election %}
+        <p class="error">Election row not found.</p>
+    {% elif can_edit %}
+        <p>
+            Election can be edited only in <strong>DRAFT</strong> state.
+            Current state: <span class="badge">{{ election['status'] }}</span>
+        </p>
+
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <label>
+                Election Title
+                <input type="text" name="title" value="{{ election['title'] }}" required minlength="3" maxlength="120">
+            </label>
+
+            <label>
+                Voting Duration (seconds)
+                <input type="number" name="voting_duration_sec" value="{{ election['voting_duration_sec'] }}" min="10" max="600" required>
+            </label>
+
+            <label>
+                Cancellation Window (seconds)
+                <input type="number" name="cancel_window_sec" value="{{ election['cancel_window_sec'] }}" min="0" max="60" required>
+            </label>
+
+            <button type="submit">Save Configuration</button>
+            <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        </form>
+    {% else %}
+        <p class="warning">
+            Election configuration is locked because current state is
+            <span class="badge">{{ election['status'] }}</span>.
+        </p>
+
+        <table>
+            <tr>
+                <th>Title</th>
+                <td>{{ election['title'] }}</td>
+            </tr>
+            <tr>
+                <th>Status</th>
+                <td>{{ election['status'] }}</td>
+            </tr>
+            <tr>
+                <th>Voting Duration</th>
+                <td>{{ election['voting_duration_sec'] }} seconds</td>
+            </tr>
+            <tr>
+                <th>Cancellation Window</th>
+                <td>{{ election['cancel_window_sec'] }} seconds</td>
+            </tr>
+            <tr>
+                <th>Start At</th>
+                <td>{{ election['start_at'] or '-' }}</td>
+            </tr>
+            <tr>
+                <th>End At</th>
+                <td>{{ election['end_at'] or '-' }}</td>
+            </tr>
+        </table>
+
+        <a class="button secondary" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+    {% endif %}
+</section>
+{% endblock %}
+
