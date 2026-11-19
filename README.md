@@ -109,3 +109,4 @@ All CLI tools can be run directly from the project root:
 2. **Encrypted Voter Privacy:** Sensitive voter credentials are encrypted at rest using AES-256 (Fernet) with salted blind indexing.
 3. **Hardware Device Isolation:** ESP32 devices authenticate using bearer tokens and communicate over encrypted local channels.
 4. **SQLite WAL High-Concurrency:** SQLite configured in Write-Ahead Logging (`WAL`) mode with automatic busy timeout protection to handle concurrent biometric polling without database locks.
+# Voting_system_code_base
