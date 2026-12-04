@@ -1,4 +1,4 @@
-# Smart E-Voting System (IoT Biometric EVM
+# Smart E-Voting System (IoT Biometric EVM)
 
 An end-to-end, cryptographically verified, and hardware-integrated Electronic Voting Machine (EVM) system. It combines an offline/edge **ESP32 microcontroller** with optical biometric sensors (**R307**) and a secure **Python Flask** edge backend utilizing an HMAC-SHA256 hash-chained cryptographic audit ledger.
 
